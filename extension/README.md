@@ -7,8 +7,9 @@ apostas do Betclic.pt e Betano.pt diretamente para o BetTrackr.
 
 Os sites consomem APIs JSON internas. A extensão:
 
-1. **Captura a sessão** - scripts no contexto de cada página observam apenas
-   os headers que o próprio site envia. No Betano, os pedidos são executados na
+1. **Captura a sessão** - na Betclic, lê o token em vigor do cookie `BC-TOKEN`
+   de um separador aberto, no momento da importação. No Betano, observa os
+   headers que o próprio site envia e os pedidos são executados na
    página aberta para reutilizar cookies e contexto anti-bot.
 2. **Lê as apostas** - pagina Betclic (`ended`/`ongoing`) e Betano (abertas e
    janelas de seis meses até 2012).
@@ -53,6 +54,7 @@ A extensão nunca inclui cookies, passwords ou tokens de sessão no código.
 | `manifest.json` | Configuração MV3, permissões e content scripts |
 | `src/inject.js` / `src/inject-betano.js` | Bridges no contexto das páginas dos bookmakers |
 | `src/content-betclic.js` / `src/content-betano.js` | Bridges isolados para o service worker |
+| `src/betclic-session.js` | Lê e valida o token da sessão Betclic |
 | `src/content-bettrackr.js` | Lê o token do BetTrackr do `localStorage` |
 | `src/background.js` | Pagina, mapeia, deduplica, atualiza e importa |
 | `src/mapper.js` / `src/mapper-betano.js` | Mappers específicos para o modelo BetTrackr |

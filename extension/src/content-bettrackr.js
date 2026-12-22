@@ -77,12 +77,13 @@
     }
 
     // Ativação do bot (painel /bot, desktop): a app pede o token da Betclic que
-    // o inject.js já captou em betclic.pt e guardou em chrome.storage.local. Só
+    // a extensão leu em betclic.pt e guardou em chrome.storage.local. Só
     // respondemos nesta origem (o content script só corre nas nossas), e a app
-    // envia-o de imediato ao próprio servidor. Não fazemos fetch nem lemos nada
-    // novo - devolvemos o que já lá está (ou null se ainda não houve captura).
+    // envia-o de imediato ao próprio servidor (null se não houver sessão).
     if (data.type === "GET_BETCLIC_TOKEN") {
       try {
+        // Primeiro atualiza-o a partir de um separador da Betclic, se houver.
+        await chrome.runtime.sendMessage({ type: "SYNC_BETCLIC_TOKEN" }).catch(() => {});
         const s = await chrome.storage.local.get(["betclicToken", "betclicCapturedAt"]);
         toPage({ type: "BETCLIC_TOKEN", token: s.betclicToken || null, capturedAt: s.betclicCapturedAt || null });
       } catch (_) {

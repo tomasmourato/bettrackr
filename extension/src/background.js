@@ -3,6 +3,7 @@
 // BetTrackr in bounded batches.
 import { mapBetclicBets, betclicRef } from "./mapper.js";
 import { fetchBetclicHistory } from "./betclic-history.js";
+import { BETCLIC_API_BASE, syncBetclicToken } from "./betclic-session.js";
 import { mapBetanoBets, betanoHistoryStart, betanoRef } from "./mapper-betano.js";
 import { fetchBetanoHistory } from "./betano-history.js";
 import { mapSolverdeBets, solverdeRef } from "./mapper-solverde.js";
@@ -69,7 +70,7 @@ async function getConfig() {
   ]);
   return {
     betclicToken: stored.betclicToken || null,
-    betclicApiBase: stored.betclicApiBase || "https://betting.begmedia.pt",
+    betclicApiBase: stored.betclicApiBase || BETCLIC_API_BASE,
     bettrackrToken: stored.bettrackrToken || null,
     bettrackrBase: stored.bettrackrBase || DEFAULT_BETTRACKR_BASE,
     bettrackrUserId: stored.bettrackrUserId || null,
@@ -730,6 +731,10 @@ async function persistMapped(mapped, unsupported, source, cfg, accountId) {
 }
 
 async function runBetclicImport(cfg, accountId) {
+  // O token dura pouco e o guardado pode até ser de outra conta: lê-se sempre o
+  // que está em vigor na página. Sem separador aberto, tenta-se o guardado.
+  const session = await syncBetclicToken();
+  if (session) cfg = { ...cfg, betclicToken: session.token, betclicApiBase: BETCLIC_API_BASE };
   if (!cfg.betclicToken) throw new Error("Sessão Betclic não detetada.");
   progress("A obter apostas do Betclic...");
   const mapped = await fetchBetclicBetsForImport(cfg);
@@ -1256,6 +1261,7 @@ async function runImport(source, sessionSnapshot, accountIds, opts = {}) {
 }
 
 async function extensionStatus() {
+  await syncBetclicToken().catch(() => null);
   // O token/base vêm do storage; lê-o primeiro para que o fetch das casas ativas
   // corra em paralelo com as sondas de sessão (Betano/Solverde), não em série.
   const stored = await chrome.storage.local.get(["betclicToken", "bettrackrToken", "bettrackrBase", "bettrackrUser", "autoImport", "updateOnlyImport", "captureClosingOdds"]);
@@ -1403,6 +1409,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     const source = msg.source === "betclic" || msg.source === "betano" ? msg.source : null;
     if (source) maybeAutoImport(source);
     return false;
+  }
+  if (msg && msg.type === "BETCLIC_PAGE") {
+    // Página da Betclic aberta ou de volta ao ecrã: um token novo vale como
+    // gatilho do auto-import, tal como o intercetado pelo inject.js.
+    syncBetclicToken()
+      .then((session) => { if (session && session.changed) return maybeAutoImport("betclic"); })
+      .catch(() => {});
+    return false;
+  }
+  if (msg && msg.type === "SYNC_BETCLIC_TOKEN") {
+    syncBetclicToken()
+      .then((session) => sendResponse({ ok: Boolean(session) }))
+      .catch(() => sendResponse({ ok: false }));
+    return true;
   }
   if (msg && msg.type === "BETANO_PAGE_RESULT") {
     const pending = pendingBetanoRequests.get(msg.requestId);

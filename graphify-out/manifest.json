@@ -36,21 +36,21 @@
     "semantic_hash": ""
   },
   "extension/manifest.json": {
-    "mtime": 1792839296.4612768,
-    "seen": 1792878759.498014,
-    "ast_hash": "00debca486c3a7cfd7598f327c906a78",
+    "mtime": 1797980106.080906,
+    "seen": 1797980162.4429371,
+    "ast_hash": "b57f86d19a68c341ddd6543f4dc4a2c5",
     "semantic_hash": ""
   },
   "extension/popup.js": {
-    "mtime": 1792839296.466636,
-    "seen": 1792878759.498015,
-    "ast_hash": "5e1fcc9bb55cf2ba46e5cacf4d812433",
+    "mtime": 1797980106.080906,
+    "seen": 1797980162.442938,
+    "ast_hash": "4ccb871f0220567dbb3dbff465b6176e",
     "semantic_hash": ""
   },
   "extension/src/background.js": {
-    "mtime": 1792839296.466636,
-    "seen": 1792878759.4980166,
-    "ast_hash": "b732616f4793f47368539339b67e81d5",
+    "mtime": 1797980106.0783966,
+    "seen": 1797980162.4429388,
+    "ast_hash": "062ffbcd96e6f35271625486faf266e8",
     "semantic_hash": ""
   },
   "extension/src/betano-history.js": {
@@ -72,15 +72,15 @@
     "semantic_hash": ""
   },
   "extension/src/content-betclic.js": {
-    "mtime": 1792839296.466636,
-    "seen": 1792878759.4980242,
-    "ast_hash": "e1a05e2b85601cc8a05f42cfec026bfb",
+    "mtime": 1797980106.079901,
+    "seen": 1797980162.4429457,
+    "ast_hash": "ad4668029fbc96b99e12b6880fb68c80",
     "semantic_hash": ""
   },
   "extension/src/content-bettrackr.js": {
-    "mtime": 1792839296.466636,
-    "seen": 1792878759.4980254,
-    "ast_hash": "d8ecc3c9cde749cf6cc72a64258b75b6",
+    "mtime": 1797980106.079901,
+    "seen": 1797980162.4429467,
+    "ast_hash": "5e8db541a21b863c8a789c8504397149",
     "semantic_hash": ""
   },
   "extension/src/import-utils.js": {
@@ -300,9 +300,9 @@
     "semantic_hash": ""
   },
   "extension/README.md": {
-    "mtime": 1792839296.4612768,
-    "seen": 1792878759.4982913,
-    "ast_hash": "62b0cb64587cf327f4c85c79e48f56db",
+    "mtime": 1797980106.0819058,
+    "seen": 1797980162.443118,
+    "ast_hash": "43385405794acb1bd4f53aa213f7392d",
     "semantic_hash": ""
   },
   "extension/popup.html": {
@@ -2070,8 +2070,8 @@
     "semantic_hash": ""
   },
   ".claude/settings.local.json": {
-    "mtime": 1792839296.1381679,
-    "seen": 1792878759.497909,
+    "mtime": 1797979815.7151482,
+    "seen": 1797980162.4428663,
     "ast_hash": "147021150bc352d9ffdf168fc44ccd4c",
     "semantic_hash": ""
   },
@@ -2109,6 +2109,18 @@
     "mtime": 1792840778.5193417,
     "seen": 1792878759.4979632,
     "ast_hash": "99a47584bd98d9e6f663ac02ee7bdb77",
+    "semantic_hash": ""
+  },
+  "extension/src/betclic-session.js": {
+    "mtime": 1797980106.008949,
+    "seen": 1797980162.4429421,
+    "ast_hash": "74be407a94d983569873c0884800d152",
+    "semantic_hash": ""
+  },
+  "test/extension/betclic-session.test.js": {
+    "mtime": 1797980106.118799,
+    "seen": 1797980162.4430947,
+    "ast_hash": "387bfebaa371e34c7fb63e841be2ac80",
     "semantic_hash": ""
   }
 }

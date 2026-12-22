@@ -433,7 +433,7 @@ refreshStatus()
 // (o load de extensões unpacked em WSL fica muitas vezes com o worker antigo).
 try {
   const mark = document.createElement("div");
-  mark.textContent = "build: update-only-1";
+  mark.textContent = "build: betclic-session-1";
   mark.style.cssText = "font-size:9px;color:#667085;text-align:center;padding:3px 0;opacity:.65;";
   document.body.appendChild(mark);
 } catch (_) {}

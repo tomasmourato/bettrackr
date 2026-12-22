@@ -72,6 +72,17 @@ if (document.readyState === "loading") {
 // Rede de segurança: o bundle pode preencher/remover o estado um pouco depois.
 setTimeout(captureBetclicUsername, 1500);
 
+// Avisa o service worker de que há uma página da Betclic para ler: é ele que
+// vai buscar o token em vigor (ver betclic-session.js).
+function announceBetclicPage() {
+  if (!extensionAlive()) return;
+  try { chrome.runtime.sendMessage({ type: "BETCLIC_PAGE" }).catch(() => {}); } catch (_) {}
+}
+setTimeout(announceBetclicPage, 1500);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") announceBetclicPage();
+});
+
 window.addEventListener("message", (event) => {
   // Só aceitamos mensagens desta própria janela e com o nosso marcador.
   if (event.source !== window) return;
