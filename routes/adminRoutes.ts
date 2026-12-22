@@ -12,7 +12,7 @@ import { authenticateToken } from "../middleware/authMiddleware.js";
 import { requireAdmin, requireFounder, AccessRequest } from "../middleware/accessMiddleware.js";
 import { BET_SELECT_COLUMNS } from "../db/betColumns.js";
 import { accessFromRow, ENTITLED_SQL, PLAN, SUBSCRIPTION_COLUMNS } from "../lib/entitlements.js";
-import { cancelStripeSubscription, isStripeConfigured } from "./billingRoutes.js";
+import { cancelStripeSubscription, isStripeConfigured, stopBillingFor } from "./billingRoutes.js";
 
 const router = Router();
 router.use(authenticateToken);
@@ -506,7 +506,13 @@ router.delete("/users/:id", async (req: AccessRequest, res) => {
   }
 
   try {
-    const current = await pool.query("SELECT username, email, role FROM users WHERE id = $1", [targetId]);
+    const current = await pool.query(
+      `SELECT u.username, u.email, u.role, u.stripe_customer_id,
+              s.source, s.status, s.stripe_subscription_id
+         FROM users u LEFT JOIN subscriptions s ON s.user_id = u.id
+        WHERE u.id = $1`,
+      [targetId],
+    );
     if (!current.rows[0]) {
       res.status(404).json({ error: "Utilizador não encontrado." });
       return;
@@ -520,11 +526,20 @@ router.delete("/users/:id", async (req: AccessRequest, res) => {
       return;
     }
 
+    // Antes de apagar: com a conta vai-se também o id da subscrição, e o
+    // Stripe ficava a cobrar a alguém que já nem consegue entrar para cancelar.
+    const billing = await stopBillingFor(current.rows[0]);
+    if (billing.blocked) {
+      res.status(billing.blocked.status).json({ error: billing.blocked.error });
+      return;
+    }
+
     // As apostas, contas e amizades vão atrás por ON DELETE CASCADE.
     await pool.query("DELETE FROM users WHERE id = $1", [targetId]);
     await audit(req.user!, "user.delete", { id: null, username: current.rows[0].username }, {
       email: current.rows[0].email,
       role: current.rows[0].role,
+      cancelledSubscriptions: billing.cancelled,
     });
 
     res.json({ success: true });

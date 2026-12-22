@@ -51,6 +51,9 @@ function normalizeSelections(raw: any, rowId: string): Selection[] {
     // A odd de fecho pode legitimamente não existir, por isso não passa pelo
     // safeNum (que daria 0 e faria o CLV dividir por zero).
     closingOdd: s?.closingOdd == null ? undefined : safeNum(s.closingOdd),
+    // O que esta página está a ver. Viaja com a perna até ao PUT, para o
+    // servidor distinguir "apaguei a odd" de "esta página é anterior a ela".
+    closingOddSeen: s?.closingOdd == null ? null : safeNum(s.closingOdd),
     closingOddNoVig:
       s?.closingOddNoVig == null ? undefined : safeNum(s.closingOddNoVig),
     closingOddMargin:
@@ -197,6 +200,20 @@ export async function createBet(bet: Bet): Promise<Bet> {
 export async function createBets(bets: Bet[]): Promise<Bet[]> {
   const res = await authFetch("/api/bets/bulk", {
     method: "POST",
+    body: JSON.stringify({ bets: bets.map(mapBetToApi) }),
+  });
+  const data = await parseJsonResponse(res);
+  if (!res.ok) throw apiError(data, res, "errors.bets.import");
+  return (data.bets as ApiBetRow[]).map(mapBetFromApi);
+}
+
+// ------------------------------------------------------------
+// PUT /api/bets -> troca todas as apostas por estas, numa só transação: se a
+// criação falhar, o servidor mantém as que existiam.
+// ------------------------------------------------------------
+export async function replaceBets(bets: Bet[]): Promise<Bet[]> {
+  const res = await authFetch("/api/bets", {
+    method: "PUT",
     body: JSON.stringify({ bets: bets.map(mapBetToApi) }),
   });
   const data = await parseJsonResponse(res);

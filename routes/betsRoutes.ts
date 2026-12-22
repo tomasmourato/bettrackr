@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Response } from "express";
 import { BET_SELECT_COLUMNS } from "../db/betColumns.js";
 import pool from "../db/pool.js";
 import {
@@ -174,6 +174,125 @@ export function withStoredClosingOdds(body: any, stored: any): any {
             : { ...carried, ...(body?.metadata ?? {}) };
 
     return { ...body, selections, metadata };
+}
+
+/** O que a pessoa escreve na app e que a casa de apostas nunca sabe. */
+const USER_TEXT_FIELDS = ["notes", "comment", "tags"] as const;
+
+/**
+ * O corpo de uma importação, com as notas, o comentário e as etiquetas que já
+ * estavam gravados. O PUT substitui a aposta inteira e a casa não manda nenhum
+ * dos três, por isso liquidar uma aposta apagava o que a pessoa lá escreveu.
+ *
+ * Só para importações: no site, uma nota vazia quer dizer "apaga a nota".
+ */
+export function withStoredUserText(body: any, stored: any): any {
+    const merged = { ...body };
+    for (const field of USER_TEXT_FIELDS) {
+        if (trimOrNull(merged[field]) === null) merged[field] = stored?.[field] ?? null;
+    }
+    return merged;
+}
+
+/**
+ * O site diz, em cada perna, que odd de fecho estava a ver quando a carregou
+ * (`closingOddSeen`, posto por normalizeSelections em src/lib/betsApi.ts)?
+ * Clientes antigos não dizem, e com esses tudo fica como era.
+ */
+export function saysWhatItSaw(body: any): boolean {
+    return asSelections(body?.selections).some((leg) => leg?.closingOddSeen !== undefined);
+}
+
+/** A perna sai como foi carregada, ou a pessoa mexeu na odd de fecho? */
+function closingOddUntouched(leg: any): boolean {
+    if (leg?.closingOddSeen === undefined) return false;
+    const seen = leg.closingOddSeen === null ? null : Number(leg.closingOddSeen);
+    const sent = leg.closingOdd == null ? null : Number(leg.closingOdd);
+    return seen === sent;
+}
+
+/**
+ * A perna gravada que corresponde à recebida. O id da casa manda; sem ele, o
+ * texto da perna, e só depois a posição - e esta apenas se não entraram nem
+ * saíram pernas, senão a odd de um jogo colava-se a outro.
+ */
+function storedLegFor(leg: any, index: number, incoming: any[], stored: any[]): any | null {
+    const ref = leg?.sourceRef?.selectionId;
+    if (ref !== undefined && ref !== null && ref !== "") {
+        return stored.find((s) => String(s?.sourceRef?.selectionId ?? "") === String(ref)) ?? null;
+    }
+    const texto = (s: any) =>
+        [s?.event, s?.market, s?.choice].map((v) => String(v ?? "").trim()).join("\n");
+    const iguais = stored.filter((s) => texto(s) === texto(leg));
+    if (iguais.length === 1) return iguais[0];
+    return incoming.length === stored.length ? (stored[index] ?? null) : null;
+}
+
+const CLOSING_ODD_LEG_KEYS = ["closingOdd", "closingOddNoVig", "closingOddMargin"] as const;
+
+/**
+ * Um separador aberto antes da captura não apaga a odd de fecho que entretanto
+ * chegou.
+ *
+ * O site manda a aposta inteira e, com ela, as odds de fecho que conhecia. Se a
+ * página é mais velha do que a leitura, "não tenho odd" não é uma ordem para a
+ * apagar - é só não saber dela. Por isso as pernas em que ninguém mexeu ficam
+ * com o que está gravado; as que a pessoa mudou, ou limpou, continuam a mandar.
+ */
+export function withUntouchedClosingOdds(body: any, stored: any): any {
+    const incoming = asSelections(body?.selections);
+    const previous = asSelections(stored?.selections);
+
+    let allKept = incoming.length > 0 && incoming.length === previous.length;
+    let anyTouched = false;
+
+    const selections = incoming.map((leg, index) => {
+        if (!closingOddUntouched(leg)) {
+            allKept = false;
+            anyTouched = true;
+            return leg;
+        }
+        const match = storedLegFor(leg, index, incoming, previous);
+        if (!match) {
+            allKept = false;
+            return leg;
+        }
+        const merged = { ...leg };
+        for (const key of CLOSING_ODD_LEG_KEYS) {
+            if (match[key] === undefined || match[key] === null) delete merged[key];
+            else merged[key] = match[key];
+        }
+        return merged;
+    });
+
+    // Sem ninguém ter mexido, a combinada e a marca de captura (quem leu, e
+    // quando) também são as gravadas: vêm no mesmo pacote que as pernas.
+    const closingOdd = allKept ? (stored?.closing_odd ?? null) : body?.closingOdd;
+    if (anyTouched) return { ...body, selections, closingOdd };
+
+    const storedMeta =
+        stored?.metadata && typeof stored.metadata === "object" ? stored.metadata : {};
+    const metadata: Record<string, unknown> = { ...(body?.metadata ?? {}) };
+    for (const key of CLOSING_ODD_META_KEYS) {
+        if (storedMeta[key] === undefined) delete metadata[key];
+        else metadata[key] = storedMeta[key];
+    }
+    return {
+        ...body,
+        selections,
+        closingOdd,
+        metadata: Object.keys(metadata).length === 0 ? body?.metadata : metadata,
+    };
+}
+
+/** `closingOddSeen` é conversa entre o site e o servidor: nunca se grava. */
+function withoutSeenMark(selections: unknown): unknown {
+    if (!Array.isArray(selections)) return selections;
+    return selections.map((leg) => {
+        if (!leg || typeof leg !== "object" || !("closingOddSeen" in leg)) return leg;
+        const { closingOddSeen, ...resto } = leg as Record<string, unknown>;
+        return resto;
+    });
 }
 
 const router = Router();
@@ -360,7 +479,7 @@ function parseBetPayload(body: any): ParsedPayload {
     const selections =
         b.selections === undefined || b.selections === null
             ? null
-            : JSON.stringify(withNormalizedSport(b.selections));
+            : JSON.stringify(withoutSeenMark(withNormalizedSport(b.selections)));
     const metadata =
         b.metadata === undefined || b.metadata === null
             ? null
@@ -484,9 +603,77 @@ router.post("/", async (req: AuthenticatedRequest, res) => {
 });
 
 // ============================================================
-// POST /api/bets/bulk  -> cria várias bets numa transação
+// Inserir um lote de apostas numa só transação. Com `replace`, as que existiam
+// são apagadas DENTRO dela: se alguma coisa falhar a criar as novas, o ROLLBACK
+// devolve as antigas. Apagar num pedido e criar noutro deixava uma falha a meio
+// levar o histórico todo.
+//
+// Lança { statusCode: 400, message } quando o problema é do payload.
 // ============================================================
-router.post("/bulk", async (req: AuthenticatedRequest, res) => {
+export async function insertBetsInTransaction(
+    client: { query: (text: string, params?: any[]) => Promise<any> },
+    userId: string,
+    bets: any[],
+    { replace = false }: { replace?: boolean } = {},
+): Promise<{ inserted: any[]; skipped: number }> {
+    await client.query("BEGIN");
+    try {
+        // Valida todos os payloads (e a propriedade das contas) antes de inserir.
+        const parsedAll: any[][] = [];
+        const accountIds: (string | null)[] = [];
+        for (let i = 0; i < bets.length; i++) {
+            const parsed = parseBetPayload(bets[i]);
+            if (parsed.error) {
+                throw {
+                    statusCode: 400,
+                    message: `Bet inválida no índice ${i}: ${parsed.error}`,
+                };
+            }
+            parsedAll.push(parsed.values!);
+            accountIds.push(parsed.accountId ?? null);
+        }
+        const accountError = await validateAccountOwnership(client, userId, accountIds);
+        if (accountError) throw { statusCode: 400, message: accountError };
+
+        if (replace) {
+            await client.query("DELETE FROM bets WHERE user_id = $1", [userId]);
+        }
+
+        const inserted: any[] = [];
+        let skipped = 0;
+        for (const values of parsedAll) {
+            const result = await client.query(
+                `INSERT INTO bets
+           (user_id, type, status, stake, odd, is_freebet, potential_return,
+            final_return, net_profit, bookmaker, date_time, notes, origin,
+            selections, comment, tags, metadata, freebet_type, is_risk_free,
+            account_id, closing_odd)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+         ON CONFLICT (user_id, (metadata->>'importKey'))
+           WHERE metadata->>'importKey' IS NOT NULL
+           DO NOTHING
+         RETURNING ${BET_COLUMNS}`,
+                [userId, ...values],
+            );
+            // Com ON CONFLICT DO NOTHING, uma aposta já importada (mesmo
+            // importKey) não devolve linha: conta como ignorada, não como erro.
+            // O lote é só para apostas NOVAS; as alterações passam pelo PUT, que
+            // preserva a odd de fecho. Assim um re-envio é um no-op, e a
+            // deduplicação deixa de depender só da comparação em memória do
+            // cliente. Ver db/migrations/020_dedup_import_key.sql.
+            if (result.rows[0]) inserted.push(result.rows[0]);
+            else skipped += 1;
+        }
+
+        await client.query("COMMIT");
+        return { inserted, skipped };
+    } catch (error) {
+        await client.query("ROLLBACK").catch(() => {});
+        throw error;
+    }
+}
+
+async function handleBatch(req: AuthenticatedRequest, res: Response, replace: boolean) {
     const { bets } = req.body ?? {};
 
     if (!Array.isArray(bets) || bets.length === 0) {
@@ -504,60 +691,14 @@ router.post("/bulk", async (req: AuthenticatedRequest, res) => {
 
     const client = await pool.connect();
     try {
-        await client.query("BEGIN");
-
-        // Valida todos os payloads (e a propriedade das contas) antes de inserir.
-        const parsedAll: any[][] = [];
-        const accountIds: (string | null)[] = [];
-        for (let i = 0; i < bets.length; i++) {
-            const parsed = parseBetPayload(bets[i]);
-            if (parsed.error) {
-                // Lança para forçar o ROLLBACK de todo o lote.
-                throw {
-                    statusCode: 400,
-                    message: `Bet inválida no índice ${i}: ${parsed.error}`,
-                };
-            }
-            parsedAll.push(parsed.values!);
-            accountIds.push(parsed.accountId ?? null);
-        }
-        const accountError = await validateAccountOwnership(
+        const { inserted, skipped } = await insertBetsInTransaction(
             client,
             req.user!.id,
-            accountIds,
+            bets,
+            { replace },
         );
-        if (accountError) throw { statusCode: 400, message: accountError };
-
-        const inserted: any[] = [];
-        let skipped = 0;
-        for (const values of parsedAll) {
-            const result = await client.query(
-                `INSERT INTO bets
-           (user_id, type, status, stake, odd, is_freebet, potential_return,
-            final_return, net_profit, bookmaker, date_time, notes, origin,
-            selections, comment, tags, metadata, freebet_type, is_risk_free,
-            account_id, closing_odd)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
-         ON CONFLICT (user_id, (metadata->>'importKey'))
-           WHERE metadata->>'importKey' IS NOT NULL
-           DO NOTHING
-         RETURNING ${BET_COLUMNS}`,
-                [req.user!.id, ...values],
-            );
-            // Com ON CONFLICT DO NOTHING, uma aposta já importada (mesmo
-            // importKey) não devolve linha: conta como ignorada, não como erro.
-            // O lote é só para apostas NOVAS; as alterações passam pelo PUT, que
-            // preserva a odd de fecho. Assim um re-envio é um no-op, e a
-            // deduplicação deixa de depender só da comparação em memória do
-            // cliente. Ver db/migrations/020_dedup_import_key.sql.
-            if (result.rows[0]) inserted.push(result.rows[0]);
-            else skipped += 1;
-        }
-
-        await client.query("COMMIT");
         res.status(201).json({ success: true, bets: inserted, skipped });
     } catch (error: any) {
-        await client.query("ROLLBACK");
         if (error && error.statusCode === 400) {
             res.status(400).json({ error: error.message });
             return;
@@ -572,7 +713,18 @@ router.post("/bulk", async (req: AuthenticatedRequest, res) => {
     } finally {
         client.release();
     }
-});
+}
+
+// ============================================================
+// POST /api/bets/bulk  -> cria várias bets numa transação
+// ============================================================
+router.post("/bulk", (req: AuthenticatedRequest, res) => handleBatch(req, res, false));
+
+// ============================================================
+// PUT /api/bets  -> troca TODAS as bets do utilizador pelas recebidas,
+// ou não troca nenhuma (usado por "repor dados demo")
+// ============================================================
+router.put("/", (req: AuthenticatedRequest, res) => handleBatch(req, res, true));
 
 // ============================================================
 // PUT /api/bets/:id  -> substitui os campos editáveis de uma bet
@@ -589,11 +741,15 @@ router.put("/:id", async (req: AccessRequest, res) => {
     // histórico a ninguém.
     const mandaNasOdds = ownsClosingOdds(req.body) && req.access?.entitled === true;
 
+    // Um site atualizado diz que odds de fecho estava a ver, e assim percebe-se
+    // se a página é mais velha do que a captura (ver withUntouchedClosingOdds).
+    const comparaComGravado = mandaNasOdds && saysWhatItSaw(req.body);
+
     // Só se abre transação quando há odds de fecho a preservar. O bloqueio da
     // linha é preciso pela mesma razão do PATCH /:id/closing-odd: a captura
     // automática pode estar a escrever a odd de fecho no preciso momento em que
     // a importação reescreve a aposta.
-    const client = mandaNasOdds ? null : await pool.connect();
+    const client = mandaNasOdds && !comparaComGravado ? null : await pool.connect();
     let committed = false;
 
     try {
@@ -601,14 +757,24 @@ router.put("/:id", async (req: AccessRequest, res) => {
         if (client) {
             await client.query("BEGIN");
             const current = await client.query(
-                "SELECT selections, metadata FROM bets WHERE id = $1 AND user_id = $2 FOR UPDATE",
+                `SELECT selections, metadata, closing_odd::float8 AS closing_odd,
+                        notes, comment, tags
+                   FROM bets WHERE id = $1 AND user_id = $2 FOR UPDATE`,
                 [id, req.user!.id],
             );
             if (current.rows.length === 0) {
                 res.status(404).json({ error: "Bet não encontrada." });
                 return;
             }
-            body = withStoredClosingOdds(req.body, current.rows[0]);
+            body = comparaComGravado
+                ? withUntouchedClosingOdds(req.body, current.rows[0])
+                : withStoredClosingOdds(req.body, current.rows[0]);
+            // Sem a chave `closingOdd` é uma importação (extensão ou bot), que
+            // não sabe das notas. Conta quem escreve e não quem paga: o site de
+            // uma conta sem subscrição também tem de poder apagar uma nota.
+            if (!ownsClosingOdds(req.body)) {
+                body = withStoredUserText(body, current.rows[0]);
+            }
         }
 
         const parsed = parseBetPayload(body);

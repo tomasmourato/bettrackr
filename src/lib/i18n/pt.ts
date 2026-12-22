@@ -1250,7 +1250,7 @@ export const PT = {
   "admin.trial.submit": "Guardar",
   "admin.delete.title": "Apagar {user}?",
   "admin.delete.body":
-    "A conta e todas as apostas são removidas. Não há maneira de voltar atrás.",
+    "A conta e todas as apostas são removidas e a subscrição no Stripe, se houver, é cancelada já, sem reembolso. Não há maneira de voltar atrás.",
   "admin.delete.confirm": "Apagar definitivamente",
   "admin.cancel": "Cancelar",
   "admin.saving": "A guardar...",

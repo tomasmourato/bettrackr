@@ -191,6 +191,101 @@ export async function cancelStripeSubscription(subscriptionId: string): Promise<
   }
 }
 
+/** Estados em que o Stripe já não volta a cobrar. */
+const FINISHED_STATUSES = new Set(["canceled", "incomplete_expired"]);
+
+/** Só o que é preciso do Stripe, para se poder testar sem ele. */
+export interface SubscriptionsApi {
+  list(params: Stripe.SubscriptionListParams): AsyncIterable<{ id: string; status: string }>;
+  cancel(id: string): Promise<unknown>;
+}
+
+const isMissing = (error: any): boolean =>
+  (error?.code ?? error?.raw?.code) === "resource_missing";
+
+/**
+ * Para TODAS as cobranças de uma conta que vai ser apagada.
+ *
+ * Pergunta ao Stripe pelo cliente em vez de confiar só na subscrição que está
+ * na base de dados: essa linha guarda uma única, e depois de a conta
+ * desaparecer já não há por onde descobrir as outras.
+ *
+ * Devolve quantas cancelou. Lança se alguma não puder ser cancelada - nesse
+ * caso a conta não pode ser apagada.
+ */
+export async function cancelAllSubscriptions(
+  api: SubscriptionsApi,
+  { customerId, subscriptionId }: { customerId: string | null; subscriptionId: string | null },
+): Promise<number> {
+  const ids = new Set<string>();
+  if (subscriptionId) ids.add(subscriptionId);
+
+  if (customerId) {
+    try {
+      for await (const subscription of api.list({ customer: customerId, status: "all", limit: 100 })) {
+        if (FINISHED_STATUSES.has(subscription.status)) ids.delete(subscription.id);
+        else ids.add(subscription.id);
+      }
+    } catch (error) {
+      if (!isMissing(error)) throw error; // o cliente já não existe: nada a cobrar
+    }
+  }
+
+  let cancelled = 0;
+  for (const id of ids) {
+    try {
+      await api.cancel(id);
+      cancelled += 1;
+    } catch (error) {
+      if (!isMissing(error)) throw error;
+    }
+  }
+  return cancelled;
+}
+
+/**
+ * O mesmo, com o Stripe a sério e a partir da linha da conta. `blocked` traz o
+ * estado HTTP e a razão quando a conta não deve ser apagada.
+ */
+export async function stopBillingFor(row: {
+  source?: string | null;
+  status?: string | null;
+  stripe_subscription_id?: string | null;
+  stripe_customer_id?: string | null;
+}): Promise<{ cancelled: number; blocked?: { status: number; error: string } }> {
+  const subscriptionId =
+    row.source === "stripe" && row.stripe_subscription_id && !FINISHED_STATUSES.has(row.status ?? "")
+      ? row.stripe_subscription_id
+      : null;
+  const customerId = row.stripe_customer_id ?? null;
+  if (!subscriptionId && !customerId) return { cancelled: 0 };
+
+  if (!isStripeConfigured()) {
+    // Sem subscrição viva conhecida, um cliente antigo não prende a conta.
+    if (!subscriptionId) return { cancelled: 0 };
+    return {
+      cancelled: 0,
+      blocked: {
+        status: 409,
+        error: "Sem ligação ao Stripe não é possível parar a cobrança. Cancela a subscrição no Stripe antes de apagar a conta.",
+      },
+    };
+  }
+
+  try {
+    return { cancelled: await cancelAllSubscriptions(getStripe().subscriptions, { customerId, subscriptionId }) };
+  } catch (error: any) {
+    console.error("[billing] falha ao parar a cobrança:", error?.message);
+    return {
+      cancelled: 0,
+      blocked: {
+        status: 502,
+        error: "Não foi possível cancelar a subscrição no Stripe, por isso a conta não foi apagada. Tenta novamente.",
+      },
+    };
+  }
+}
+
 /** Garante que o utilizador tem um cliente no Stripe e devolve o respetivo id. */
 async function ensureCustomer(userId: string): Promise<string> {
   const result = await pool.query(

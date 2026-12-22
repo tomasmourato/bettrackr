@@ -1240,7 +1240,7 @@ export const EN: Record<TKey, Entry> = {
   "admin.trial.hint": "0 ends the trial right away.",
   "admin.trial.submit": "Save",
   "admin.delete.title": "Delete {user}?",
-  "admin.delete.body": "The account and every bet are removed. There is no way back.",
+  "admin.delete.body": "The account and every bet are removed, and any Stripe subscription is cancelled right away, with no refund. There is no way back.",
   "admin.delete.confirm": "Delete permanently",
   "admin.cancel": "Cancel",
   "admin.saving": "Saving...",

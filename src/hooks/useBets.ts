@@ -15,6 +15,7 @@ import {
   updateBet,
   deleteBet,
   deleteAllBets,
+  replaceBets,
   setBetIgnored,
   setBetClosingOdd,
   type ClosingOddInput,
@@ -209,8 +210,7 @@ export function useBets(enabled: boolean, onSessionExpired: () => void, t: TFn, 
   const replaceAllBets = async (newBets: Bet[]): Promise<Bet[] | null> => {
     setError(null);
     try {
-      await deleteAllBets();
-      const created = await createBets(newBets);
+      const created = await replaceBets(newBets);
       setBets(created);
       return created;
     } catch (err) {

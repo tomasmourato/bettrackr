@@ -20,6 +20,10 @@ export interface Selection {
   // Odd de fecho desta perna. A do boletim (Bet.closingOdd) é o produto
   // destas, tal como Bet.odd é o produto das odds. Ver src/lib/clv.ts.
   closingOdd?: number;
+  // A odd de fecho que esta página recebeu ao carregar a aposta (null = não
+  // havia). Nunca se grava: vai no PUT para o servidor perceber se a pessoa
+  // mexeu na odd ou se a página é só mais velha do que a captura.
+  closingOddSeen?: number | null;
   // A mesma odd de fecho, mas sem a margem da casa (de-vig sobre o mercado
   // completo). É SEMPRE maior do que a crua, e é a que diz o preço justo:
   // medido num 1X2 real, uma odd de 1.23 com 9.8% de margem vale 1.351 justa.
