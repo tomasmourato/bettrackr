@@ -29,6 +29,24 @@ export function parseDecimal(raw: string | null | undefined): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+/**
+ * Lê um valor em dinheiro, que ao contrário de uma odd pode trazer separador de
+ * milhares: "1.500,50", "1,500.50" e "1 500,50" são o mesmo.
+ *
+ * Um só separador seguido de três algarismos ("1.500") são milhares: ninguém
+ * escreve euros com três casas decimais. É por isso que isto não serve para
+ * odds, onde "1.500" é um e meio.
+ */
+export function parseAmount(raw: string | null | undefined): number | null {
+  const text = String(raw ?? "").replace(/[\s\u00a0\u202f]/g, "");
+  const match = text.match(/^([+-]?)(\d{1,3}(?:([.,])\d{3})(?:\3\d{3})*)(?:([.,])(\d+))?$/);
+  if (match && match[3] !== match[4] && !match[2].startsWith("0")) {
+    const [, sign, whole, , , cents = ""] = match;
+    return Number(`${sign}${whole.replace(/[.,]/g, "")}.${cents || "0"}`);
+  }
+  return parseDecimal(text);
+}
+
 // Calculation formulas for individual bets.
 // cashoutReturn: só usado quando status === "CASHOUT" - é o valor pelo qual a
 // aposta foi encerrada antecipadamente (arbitrário, não deriva de stake*odd).

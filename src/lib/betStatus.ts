@@ -81,6 +81,17 @@ export function hasCashoutSignal(rawStatus: unknown, rawMetadata?: unknown): boo
 }
 
 /**
+ * A metadata de uma aposta a que se tirou o estado de cashout. As marcas da
+ * casa ganham ao estado escolhido, por isso sem as limpar o servidor
+ * (normalizeBetStatus e a constraint da BD) voltava a pôr CASHOUT.
+ */
+export function withoutCashoutSignal(metadata: BetMetadata | undefined): BetMetadata | undefined {
+  if (!metadata || !hasCashoutSignal(undefined, metadata)) return metadata;
+  const { isCashout, originalStatus, betclicResult, settlementStatus, ...rest } = metadata;
+  return { ...rest, isCashout: false };
+}
+
+/**
  * Produces the one status value that may cross the API/database boundary.
  * Explicit cashout evidence always wins over historical half-result values.
  */

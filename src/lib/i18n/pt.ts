@@ -443,6 +443,8 @@ export const PT = {
   "bets.toast.bulkIgnored": { one: "{n} aposta ignorada", other: "{n} apostas ignoradas" },
   "bets.toast.bulkRestored": { one: "{n} aposta reposta", other: "{n} apostas repostas" },
   "bets.toast.bulkDuplicated": { one: "{n} aposta duplicada", other: "{n} apostas duplicadas" },
+  "bets.toast.bulkPartial":
+    "{done} de {total} apostas alteradas. As que falharam continuam selecionadas.",
   "bets.toast.bulkDeleted": { one: "{n} aposta apagada", other: "{n} apostas apagadas" },
 
   // ----------------------------------------------------------------
@@ -1317,6 +1319,7 @@ export const PT = {
     one: "Backup importado com sucesso (apostas e 1 movimento da banca)!",
     other: "Backup importado com sucesso (apostas e {n} movimentos da banca)!",
   },
+  "transfer.nothingNew": "Nada de novo para importar: já tinhas tudo o que está neste ficheiro.",
   "transfer.betsImported": "Apostas importadas com sucesso!",
   "transfer.betsImportedCount": {
     one: "1 aposta importada com sucesso!",
@@ -1379,6 +1382,8 @@ export const PT = {
   "errors.transfer.format": "Formato de ficheiro inválido.",
   "errors.transfer.emptyCsv": "O ficheiro CSV está vazio.",
   "errors.transfer.csvColumns": "Formato de CSV inválido. Faltam as colunas obrigatórias DATE, GAME, STAKE, ODDS.",
+  "errors.transfer.incomplete":
+    "Nem tudo foi importado. Se voltares a importar o mesmo ficheiro, o que já entrou não se repete.",
   "errors.transfer.noRows": "Nenhuma linha de aposta válida foi encontrada.",
 } satisfies Record<string, Entry>;
 

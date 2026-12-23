@@ -18,6 +18,7 @@ import { useBets } from "./hooks/useBets";
 import { useAccounts } from "./hooks/useAccounts";
 import { useBankroll } from "./hooks/useBankroll";
 import { calculateBankroll } from "./lib/bankroll";
+import { onlyNewBets } from "./lib/importDedup";
 import { useLanguageSync } from "./hooks/useLanguageSync";
 import { useSubscription } from "./hooks/useSubscription";
 import { usePushNotifications } from "./hooks/usePushNotifications";
@@ -273,7 +274,9 @@ export default function App({ initialData }: AppProps) {
   // BET OPERATIONS (server-first: cada handler é um wrapper fino)
   // ----------------------------------------------------
 
-  const handleAddBet = async (newBet: Bet) => {
+  // Cada handler diz se a ação ficou mesmo feita, para quem chama só anunciar
+  // sucesso - ou fechar um formulário - quando o servidor a gravou.
+  const handleAddBet = async (newBet: Bet): Promise<boolean> => {
     const created = await addBet(newBet);
     if (created) {
       addLog("ADICIONAR_APOSTA", {
@@ -284,9 +287,10 @@ export default function App({ initialData }: AppProps) {
         },
       });
     }
+    return created !== null;
   };
 
-  const handleUpdateBet = async (updatedBet: Bet) => {
+  const handleUpdateBet = async (updatedBet: Bet): Promise<boolean> => {
     const updated = await editBet(updatedBet);
     if (updated) {
       addLog("ATUALIZAR_APOSTA", {
@@ -297,9 +301,10 @@ export default function App({ initialData }: AppProps) {
         },
       });
     }
+    return updated !== null;
   };
 
-  const handleIgnoreBet = async (id: string, ignored: boolean, comment?: string | null) => {
+  const handleIgnoreBet = async (id: string, ignored: boolean, comment?: string | null): Promise<boolean> => {
     const updated = await ignoreBet(id, ignored, comment);
     if (updated) {
       addLog(ignored ? "IGNORAR_APOSTA" : "REPOR_APOSTA", {
@@ -307,9 +312,10 @@ export default function App({ initialData }: AppProps) {
         vars: { id: updated.id.substring(0, 8) },
       });
     }
+    return updated !== null;
   };
 
-  const handleSetClosingOdd = async (id: string, input: ClosingOddInput) => {
+  const handleSetClosingOdd = async (id: string, input: ClosingOddInput): Promise<boolean> => {
     const updated = await setClosingOdd(id, input);
     if (updated) {
       addLog("ODD_DE_FECHO", {
@@ -317,11 +323,12 @@ export default function App({ initialData }: AppProps) {
         vars: { id: updated.id.substring(0, 8), odd: updated.closingOdd ?? "" },
       });
     }
+    return updated !== null;
   };
 
-  const handleDeleteBet = async (id: string) => {
+  const handleDeleteBet = async (id: string): Promise<boolean> => {
     const betToDelete = bets.find(b => b.id === id);
-    if (!betToDelete) return;
+    if (!betToDelete) return false;
 
     const ok = await removeBet(id);
     if (ok) {
@@ -330,9 +337,10 @@ export default function App({ initialData }: AppProps) {
         vars: { event: betToDelete.selections[0]?.event || t("bet.multiple") },
       });
     }
+    return ok;
   };
 
-  const handleDuplicateBets = async (duplicatedBets: Bet[]) => {
+  const handleDuplicateBets = async (duplicatedBets: Bet[]): Promise<boolean> => {
     const created = await importBets(duplicatedBets);
     if (created) {
       addLog("DUPLICAR_APOSTAS", {
@@ -340,6 +348,7 @@ export default function App({ initialData }: AppProps) {
         vars: { n: created.length },
       });
     }
+    return created !== null;
   };
 
   // ----------------------------------------------------
@@ -363,25 +372,28 @@ export default function App({ initialData }: AppProps) {
     updatePreferences({ ...preferences, theme: isDark ? "light" : "dark" });
   };
 
-  const handleClearData = async () => {
+  const handleClearData = async (): Promise<boolean> => {
     const ok = await clearAllBets();
     if (ok) {
       addLog("LIMPAR_DADOS", { key: "audit.data.clear" });
     }
+    return ok;
   };
 
-  const handleResetDemoData = async () => {
+  const handleResetDemoData = async (): Promise<boolean> => {
     const created = await replaceAllBets(INITIAL_BETS);
     if (created) {
       addLog("REPOR_DADOS", { key: "audit.data.reset" });
     }
+    return created !== null;
   };
 
   // Movimentos da banca vindos de um backup. Segue a mesma regra do import de
   // apostas: é aditivo e o que já existe não entra outra vez, para reimportar
   // o mesmo ficheiro não duplicar o saldo. Dois movimentos são o mesmo quando
-  // coincidem o tipo, o instante e o valor.
-  const handleImportBankroll = async (importedMovements: BankrollMovement[]) => {
+  // coincidem o tipo, o instante e o valor. Devolve quantos entraram, ou null
+  // se algum falhou.
+  const handleImportBankroll = async (importedMovements: BankrollMovement[]): Promise<number | null> => {
     const alreadyKnown = (movement: BankrollMovement) =>
       bankrollMovements.some(
         (existing) =>
@@ -391,7 +403,7 @@ export default function App({ initialData }: AppProps) {
       );
 
     const newMovements = importedMovements.filter((m) => !alreadyKnown(m));
-    if (newMovements.length === 0) return;
+    if (newMovements.length === 0) return 0;
 
     // Um de cada vez: são poucos e assim o servidor continua a ser quem valida
     // e assina cada movimento, como em qualquer outra escrita da banca.
@@ -412,39 +424,29 @@ export default function App({ initialData }: AppProps) {
     if (imported > 0) {
       addLog("IMPORTACAO", { key: "audit.bankroll.import", vars: { n: imported } });
     }
+    return imported === newMovements.length ? imported : null;
   };
 
-  const handleImportCSV = async (importedBets: Bet[]) => {
+  // Apostas de um CSV ou de um backup JSON. Devolve quantas entraram, ou null
+  // se a importação não ficou completa.
+  const handleImportBets = async (importedBets: Bet[]): Promise<number | null> => {
     if (importedBets.length === 0) {
       addLog("IMPORTACAO", { key: "audit.import.empty" });
-      return;
+      return 0;
     }
 
-    // Filtra duplicados de importações CSV contra as apostas atuais.
-    // Com a BD como fonte de verdade, só as apostas genuinamente novas
-    // são enviadas para o servidor (sem merge/sort no cliente).
-    const uniqueNewBets = importedBets.filter(ib => {
-      if (ib.origin === "CSV") {
-        const isDuplicate = bets.some(eb =>
-          eb.dateTime === ib.dateTime &&
-          Math.abs(safeNum(eb.stake) - safeNum(ib.stake)) < 0.01 &&
-          Math.abs(safeNum(eb.odd) - safeNum(ib.odd)) < 0.01 &&
-          eb.selections[0]?.event === ib.selections[0]?.event
-        );
-        return !isDuplicate;
-      }
-      return true;
-    });
-
+    // Só as genuinamente novas vão para o servidor (sem merge/sort no cliente).
+    const uniqueNewBets = onlyNewBets(bets, importedBets);
     if (uniqueNewBets.length === 0) {
       addLog("IMPORTACAO", { key: "audit.import.allExisting" });
-      return;
+      return 0;
     }
 
     const created = await importBets(uniqueNewBets);
     if (created) {
       addLog("IMPORTACAO", { key: "audit.import.synced", vars: { n: created.length } });
     }
+    return created ? created.length : null;
   };
 
   // Logout: termina a sessão e volta a mostrar o ecrã de login
@@ -522,7 +524,7 @@ export default function App({ initialData }: AppProps) {
     onSetClosingOdd: handleSetClosingOdd,
     onDeleteBet: handleDeleteBet,
     onDuplicateBets: handleDuplicateBets,
-    onImportCSV: handleImportCSV,
+    onImportCSV: handleImportBets,
     onClearData: handleClearData,
     onResetDemoData: handleResetDemoData,
     accounts,

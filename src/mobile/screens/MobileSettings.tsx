@@ -28,7 +28,7 @@ import { Preferences, AuditLog, Bet, BookieAccount, BankrollMovement, ThemeMode,
 import { calculateBankroll } from "../../lib/bankroll";
 import type { BankrollMovementInput } from "../../lib/bankrollApi";
 import BankrollCard from "../../components/BankrollCard";
-import { AVAILABLE_BOOKMAKERS } from "../../utils";
+import { AVAILABLE_BOOKMAKERS, parseDecimal } from "../../utils";
 import { exportBetsCSV, exportBackupJSON, importBetsFromFile } from "../../lib/dataTransfer";
 import { getBundleVersion, initLiveUpdate } from "../../lib/liveUpdate";
 import { isNativeApp } from "../../lib/apiBase";
@@ -57,9 +57,9 @@ interface MobileSettingsProps {
   bets: Bet[];
   currency: string;
   onUpdatePreferences: (prefs: Preferences) => void;
-  onClearData: () => void | Promise<void>;
-  onResetDemoData: () => void | Promise<void>;
-  onImportCSV: (bets: Bet[]) => void;
+  onClearData: () => Promise<boolean>;
+  onResetDemoData: () => Promise<boolean>;
+  onImportCSV: (bets: Bet[]) => Promise<number | null>;
   accounts: BookieAccount[];
   accountsError: string | null;
   clearAccountsError: () => void;
@@ -72,7 +72,7 @@ interface MobileSettingsProps {
   onAddMovement: (input: BankrollMovementInput) => Promise<BankrollMovement | null>;
   onEditMovement: (id: string, input: BankrollMovementInput) => Promise<BankrollMovement | null>;
   onDeleteMovement: (id: string) => Promise<boolean>;
-  onImportBankroll: (movements: BankrollMovement[]) => Promise<void>;
+  onImportBankroll: (movements: BankrollMovement[]) => Promise<number | null>;
   // Subscrição (gerida no App para ser partilhada com os ecrãs pagos)
   subscription: BillingStatus | null;
   subscriptionLoading: boolean;
@@ -213,8 +213,8 @@ export default function MobileSettings({
   }, [accountsError]);
 
   const savePreferences = () => {
-    const stakeNum = parseFloat(localStake);
-    if (isNaN(stakeNum) || stakeNum < 0) {
+    const stakeNum = parseDecimal(localStake);
+    if (stakeNum === null || stakeNum < 0) {
       toast.show(t("settings.errors.invalidStake"), "error");
       return;
     }
@@ -230,9 +230,7 @@ export default function MobileSettings({
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    importBetsFromFile(file, accounts, onImportCSV, (movements) => {
-      void onImportBankroll(movements);
-    })
+    importBetsFromFile(file, accounts, onImportCSV, onImportBankroll)
       .then((result) => toast.show(t(result.key, result.vars), "success"))
       .catch((err: unknown) => toast.show(messageOf(err, t), "error"));
     e.target.value = "";
@@ -738,8 +736,8 @@ export default function MobileSettings({
               as="button"
               onClick={async () => {
                 setConfirmReset(false);
-                await onResetDemoData();
-                toast.show(t("settings.demo.done"), "success");
+                const ok = await onResetDemoData();
+                toast.show(t(ok ? "settings.demo.done" : "errors.bets.import"), ok ? "success" : "error");
               }}
               className="py-3 rounded-xl bg-amber-600 text-white text-sm font-semibold text-center"
             >
@@ -762,8 +760,8 @@ export default function MobileSettings({
               as="button"
               onClick={async () => {
                 setConfirmClear(false);
-                await onClearData();
-                toast.show(t("settings.clear.done"), "success");
+                const ok = await onClearData();
+                toast.show(t(ok ? "settings.clear.done" : "errors.bets.deleteAll"), ok ? "success" : "error");
               }}
               className="py-3 rounded-xl bg-rose-600 text-white text-sm font-semibold text-center"
             >

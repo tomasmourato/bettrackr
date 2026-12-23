@@ -45,7 +45,10 @@ class FileReaderShim {
 function reimport(csv: string): Promise<Bet[]> {
   return new Promise((resolve, reject) => {
     const file = new File([csv], "apostas.csv", { type: "text/csv" });
-    importBetsFromFile(file, [], resolve).catch(reject);
+    importBetsFromFile(file, [], async (bets) => {
+      resolve(bets);
+      return bets.length;
+    }).catch(reject);
   });
 }
 

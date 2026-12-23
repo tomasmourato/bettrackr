@@ -56,7 +56,7 @@ interface MobileDashboardProps {
   bankrollMovements?: BankrollMovement[];
   // Gravar a odd de fecho a partir da caixa de entrada do CLV. Ausente na
   // vista de um amigo, que e so de leitura.
-  onSetClosingOdd?: (id: string, input: ClosingOddInput) => Promise<void>;
+  onSetClosingOdd?: (id: string, input: ClosingOddInput) => Promise<boolean>;
   // O CLV e funcionalidade paga: a false, os KPIs e a seccao dao lugar ao
   // cartao que explica a metrica. Omitido = ligado, para a vista de um amigo
   // nao ter de saber disto.

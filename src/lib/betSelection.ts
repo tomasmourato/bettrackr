@@ -7,6 +7,7 @@ export type BetSelectionAction =
   | { type: "toggle-mode" }
   | { type: "toggle-one"; betId: string }
   | { type: "toggle-filtered"; filteredIds: readonly string[] }
+  | { type: "select-only"; betIds: readonly string[] }
   | { type: "clear" };
 
 export const INITIAL_BET_SELECTION_STATE: BetSelectionState = {
@@ -22,6 +23,14 @@ export function betSelectionReducer(
     return {
       isSelecting: false,
       selectedIds: new Set<string>(),
+    };
+  }
+
+  // Depois de uma ação em massa: ficam só as que falharam.
+  if (action.type === "select-only") {
+    return {
+      isSelecting: action.betIds.length > 0,
+      selectedIds: new Set(action.betIds),
     };
   }
 

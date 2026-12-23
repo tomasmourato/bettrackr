@@ -248,6 +248,7 @@ export default function DesktopApp({
                     bets={bets}
                     currency={preferences.currency}
                     initialSearch={locationSearch}
+                    defaults={{ bookmaker: preferences.defaultBookmaker, stake: preferences.defaultStake }}
                     onAddBet={onAddBet}
                     onAddBets={onDuplicateBets}
                     onUpdateBet={onUpdateBet}

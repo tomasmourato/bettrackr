@@ -196,16 +196,18 @@ export interface ShellProps {
   error: string | null;
   clearError: () => void;
   onRefresh: () => Promise<void>;
-  onAddBet: (bet: Bet) => Promise<void>;
-  onUpdateBet: (bet: Bet) => Promise<void>;
-  onIgnoreBet: (id: string, ignored: boolean, comment?: string | null) => Promise<void>;
+  // As ações dizem se ficaram feitas: só há mensagem de sucesso com `true`.
+  onAddBet: (bet: Bet) => Promise<boolean>;
+  onUpdateBet: (bet: Bet) => Promise<boolean>;
+  onIgnoreBet: (id: string, ignored: boolean, comment?: string | null) => Promise<boolean>;
   /** Odd de fecho (CLV), por perna ou do boletim. Ver src/lib/clv.ts. */
-  onSetClosingOdd: (id: string, input: ClosingOddInput) => Promise<void>;
-  onDeleteBet: (id: string) => Promise<void>;
-  onDuplicateBets: (bets: Bet[]) => Promise<void>;
-  onImportCSV: (bets: Bet[]) => Promise<void>;
-  onClearData: () => Promise<void>;
-  onResetDemoData: () => Promise<void>;
+  onSetClosingOdd: (id: string, input: ClosingOddInput) => Promise<boolean>;
+  onDeleteBet: (id: string) => Promise<boolean>;
+  onDuplicateBets: (bets: Bet[]) => Promise<boolean>;
+  /** Quantas entraram; null se a importação não ficou completa. */
+  onImportCSV: (bets: Bet[]) => Promise<number | null>;
+  onClearData: () => Promise<boolean>;
+  onResetDemoData: () => Promise<boolean>;
 
   // Contas por casa de apostas
   accounts: BookieAccount[];
@@ -226,7 +228,7 @@ export interface ShellProps {
   onEditMovement: (id: string, input: BankrollMovementInput) => Promise<BankrollMovement | null>;
   onDeleteMovement: (id: string) => Promise<boolean>;
   /** Restauro dos movimentos vindos de um backup JSON (versão "1.1" para cima). */
-  onImportBankroll: (movements: BankrollMovement[]) => Promise<void>;
+  onImportBankroll: (movements: BankrollMovement[]) => Promise<number | null>;
 
   // Auditoria
   auditLogs: AuditLog[];

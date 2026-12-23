@@ -437,6 +437,8 @@ export const EN: Record<TKey, Entry> = {
   "bets.toast.bulkIgnored": { one: "{n} bet ignored", other: "{n} bets ignored" },
   "bets.toast.bulkRestored": { one: "{n} bet restored", other: "{n} bets restored" },
   "bets.toast.bulkDuplicated": { one: "{n} bet duplicated", other: "{n} bets duplicated" },
+  "bets.toast.bulkPartial":
+    "{done} of {total} bets changed. The ones that failed are still selected.",
   "bets.toast.bulkDeleted": { one: "{n} bet deleted", other: "{n} bets deleted" },
 
   // ----------------------------------------------------------------
@@ -1304,6 +1306,7 @@ export const EN: Record<TKey, Entry> = {
     one: "Backup imported successfully (bets and 1 bankroll movement)!",
     other: "Backup imported successfully (bets and {n} bankroll movements)!",
   },
+  "transfer.nothingNew": "Nothing new to import: you already had everything in this file.",
   "transfer.betsImported": "Bets imported successfully!",
   "transfer.betsImportedCount": {
     one: "1 bet imported successfully!",
@@ -1362,5 +1365,7 @@ export const EN: Record<TKey, Entry> = {
   "errors.transfer.format": "Invalid file format.",
   "errors.transfer.emptyCsv": "The CSV file is empty.",
   "errors.transfer.csvColumns": "Invalid CSV format. The required columns DATE, GAME, STAKE, ODDS are missing.",
+  "errors.transfer.incomplete":
+    "Not everything was imported. If you import the same file again, what is already in will not be repeated.",
   "errors.transfer.noRows": "No valid bet rows were found.",
 };

@@ -8,6 +8,8 @@ import { AlertCircle, Check, PiggyBank, Pencil, Plus, Trash2, X } from "lucide-r
 import { BankrollMovement, BankrollMovementKind, BankrollSummary } from "../types";
 import { BankrollMovementInput } from "../lib/bankrollApi";
 import { useI18n } from "../lib/i18n";
+import { localDay } from "../lib/localTime";
+import { parseAmount } from "../utils";
 
 interface BankrollCardProps {
   movements: BankrollMovement[];
@@ -26,8 +28,10 @@ const inputClasses =
   "border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 rounded-sm px-2.5 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-300 dark:placeholder:text-zinc-600 focus:outline-none focus:border-emerald-600";
 
 function todayKey(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localDay();
 }
+
+const amountText = (movement: BankrollMovement) => String(Math.abs(movement.amount));
 
 export default function BankrollCard({
   movements,
@@ -61,8 +65,8 @@ export default function BankrollCard({
 
   const handleAdd = async (event: React.FormEvent) => {
     event.preventDefault();
-    const amount = parseFloat(newAmount.replace(",", "."));
-    if (!Number.isFinite(amount) || amount === 0) return;
+    const amount = parseAmount(newAmount);
+    if (!amount) return;
     setSaving(true);
     const created = await onAdd({
       kind: newKind,
@@ -81,13 +85,15 @@ export default function BankrollCard({
     clearError();
     setConfirmDeleteId(null);
     setEditingId(movement.id);
-    setEditingAmount(String(Math.abs(movement.amount)));
+    setEditingAmount(amountText(movement));
     setEditingNote(movement.note ?? "");
   };
 
   const submitEdit = async (movement: BankrollMovement) => {
-    const amount = parseFloat(editingAmount.replace(",", "."));
-    if (!Number.isFinite(amount) || amount === 0) return;
+    // Sem mexer no valor (só na nota) fica o que lá estava, tal e qual.
+    const untouched = editingAmount === amountText(movement);
+    const amount = untouched ? Math.abs(movement.amount) : parseAmount(editingAmount);
+    if (!amount) return;
     const updated = await onEdit(movement.id, {
       kind: movement.kind,
       // No ajuste o sinal original manda; nos outros o kind decide.

@@ -14,6 +14,7 @@ import {
 import { Bet, Selection, BetStatus, BetType, FreebetType } from "../types";
 import { AVAILABLE_BOOKMAKERS, calculateBetReturnAndProfit } from "../utils";
 import { defaultFreebetTypeFor } from "../lib/bookmakers";
+import { localMinute } from "../lib/localTime";
 import { authFetch, parseJsonResponse } from "../lib/authApi";
 import { matchBookmaker, matchStatus } from "../lib/screenshotMatch";
 import { useI18n } from "../lib/i18n";
@@ -21,7 +22,8 @@ import { messageOf } from "../lib/apiError";
 
 interface ScreenshotImporterProps {
   currency: string;
-  onAddBet: (bet: Bet) => void;
+  /** Diz se a aposta ficou mesmo gravada. */
+  onAddBet: (bet: Bet) => Promise<boolean>;
 }
 
 /** Marca os campos que foram pré-preenchidos automaticamente pela IA. */
@@ -43,6 +45,7 @@ export default function ScreenshotImporter({ currency, onAddBet }: ScreenshotImp
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [imageFileName, setImageFileName] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [loadingStep, setLoadingStep] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -190,7 +193,7 @@ export default function ScreenshotImporter({ currency, onAddBet }: ScreenshotImp
         ? String(data.cashoutReturn ?? data.finalReturn ?? "")
         : ""
     );
-    setEditDateTime(data.dateTime || new Date().toISOString().replace("T", " ").slice(0, 16));
+    setEditDateTime(data.dateTime || localMinute());
     setEditSelections((data.selections || []).map((s: any) => ({
       event: s.event || "",
       market: s.market || "",
@@ -285,8 +288,9 @@ export default function ScreenshotImporter({ currency, onAddBet }: ScreenshotImp
   );
 
   // Submit verified bet
-  const handleConfirmAndSave = (e: React.FormEvent) => {
+  const handleConfirmAndSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
 
     const stakeNum = parseFloat(editStake);
     if (isNaN(stakeNum) || stakeNum <= 0) {
@@ -354,7 +358,14 @@ export default function ScreenshotImporter({ currency, onAddBet }: ScreenshotImp
       }
     };
 
-    onAddBet(confirmedBet);
+    setIsSaving(true);
+    const saved = await onAddBet(confirmedBet);
+    setIsSaving(false);
+    // Fica no mesmo boletim, para se poder tentar outra vez.
+    if (!saved) {
+      setErrorMessage(t("errors.bets.create"));
+      return;
+    }
     const savedSoFar = importedCount + 1;
     setImportedCount(savedSoFar);
 
@@ -848,7 +859,8 @@ alt={t("import.screenshotAlt")}
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center gap-1 shadow-xs transition-colors cursor-pointer"
+                  disabled={isSaving}
+                  className="px-5 py-2 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center gap-1 shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Check size={14} /> {detectedIndex + 1 < detectedBets.length ? t("import.saveNext") : t("import.confirmSave")}
                 </button>

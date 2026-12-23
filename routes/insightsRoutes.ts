@@ -14,18 +14,14 @@ import { Router } from "express";
 import pool from "../db/pool.js";
 import { authenticateToken, AuthenticatedRequest } from "../middleware/authMiddleware.js";
 import { requireSubscription } from "../middleware/accessMiddleware.js";
-import { getGeminiClient, extractJson } from "../lib/gemini.js";
+import { getGeminiClient, extractJson, GROUNDED_MODEL } from "../lib/gemini.js";
 import { buildClvProfile, marketFamily, type ClvGroupRow, type ClvProfile } from "../lib/clvProfile.js";
 import type { ClvBet } from "../lib/clvMath.js";
 import { normalizeSport } from "../lib/sport.js";
 
 const router = Router();
 
-// O modelo é imposto pelo plano, não por preferência: no free tier o grounding
-// do Google Search só tem quota no gemini-2.5-flash - os modelos mais recentes
-// (3.x) devolvem 429 assim que a pesquisa é ativada, e sem pesquisa o modelo
-// inventaria jogos. Reavaliar se/quando houver faturação ativa.
-const MODEL = "gemini-2.5-flash";
+const MODEL = GROUNDED_MODEL;
 const MAX_PICKS = 12;
 
 // Uma chamada estabiliza em ~13s; com maxDuration=60 na Vercel, três

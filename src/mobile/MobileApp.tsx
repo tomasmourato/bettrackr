@@ -198,7 +198,7 @@ function MobileShell(props: ShellProps) {
                 )}
                 {activeTab === "BETS" && (
                   <PullToRefresh onRefresh={onRefresh}>
-                    <MobileBets bets={bets} currency={preferences.currency} onAddBet={onAddBet} onAddBets={onDuplicateBets} onUpdateBet={onUpdateBet} onIgnoreBet={onIgnoreBet} onDeleteBet={onDeleteBet} accounts={accounts} clvEnabled={clvEnabled} onSubscribe={goToSubscription} />
+                    <MobileBets bets={bets} currency={preferences.currency} defaults={{ bookmaker: preferences.defaultBookmaker, stake: preferences.defaultStake }} onAddBet={onAddBet} onAddBets={onDuplicateBets} onUpdateBet={onUpdateBet} onIgnoreBet={onIgnoreBet} onDeleteBet={onDeleteBet} accounts={accounts} clvEnabled={clvEnabled} onSubscribe={goToSubscription} />
                   </PullToRefresh>
                 )}
                 {blockedByPaywall && subscription && (

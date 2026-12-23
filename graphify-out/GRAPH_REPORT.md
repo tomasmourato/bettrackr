@@ -1,16 +1,16 @@
-# Graph Report - bot-clv-vps-portugal-14ceda  (2026-12-22)
+# Graph Report - bot-clv-vps-portugal-14ceda  (2026-12-23)
 
 ## Corpus Check
-- 294 files · ~327,764 words
+- 300 files · ~332,361 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2074 nodes · 5180 edges · 160 communities (86 shown, 44 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 66 edges (avg confidence: 0.86)
+- 2113 nodes · 5348 edges · 168 communities (93 shown, 45 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 65 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `086bd22d`
+- Built from commit: `4fc3737f`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -37,14 +37,14 @@
 - backStack.ts
 - Sports Betting Analytics
 - BetTrackr PWA Icon
-- mapper-solverde.js
+- importers.test.js
 - inject.js
 - bettrackr-identity.js
 - adminRoutes.ts
 - content-bettrackr.js
-- Bet
+- dataTransfer.ts
 - server.ts
-- importers.test.js
+- import-utils.js
 - users
 - content-betclic.js
 - check-i18n.mjs
@@ -66,25 +66,25 @@
 - BotPanel.tsx
 - MobileAdmin.tsx
 - Settings.tsx
-- parseJsonResponse
+- betsApi.ts
 - src/index.ts
 - softAuthenticator.ts
 - recon-markets.mjs
-- lib/push.ts
+- MobileDashboard.tsx
 - MobileInsights.tsx
-- ref_bun_test
-- settingsApi.ts
-- useI18n
+- sync.ts
+- App.tsx
+- TKey
 - betclicOdds.ts
 - clv-agent.ts
+- parseJsonResponse
 - messageOf
-- useAccounts.ts
 - O bot completo (Metade A)
-- AuthenticatedRequest
+- clvVisibility.ts
 - compilerOptions
-- betStatus.ts
+- ref_bun_test
 - botRoutes.ts
-- NotificationsPanel.tsx
+- useI18n
 - bot/package.json
 - BetTrackr Application Stack
 - Authenticated Bets API
@@ -97,11 +97,11 @@
 - Language Options
 - Manual Import Improvements
 - BetTrackr Product Backlog
-- App.tsx
-- TKey
+- navigation.ts
+- useAuditLog.ts
 - isNativeApp
 - billingRoutes.ts
-- clv-agent-watch.test.ts
+- adminApi.ts
 - gen-icons.mjs
 - ExampleInstrumentedTest.java
 - atualizar-bot.sh
@@ -112,7 +112,7 @@
 - haptics.ts
 - make-admin.mjs
 - AGENTS.md
-- requestBetclicToken
+- BetsManager
 - BetsManager.tsx
 - authFetch
 - @capacitor/android
@@ -124,19 +124,27 @@
 - @capgo/capacitor-updater
 - @google/genai
 - jsonwebtoken
-- apiError.ts
+- src/lib/push.ts
 - lucide-react
 - react
 - betclicGrpc.ts
 - daily_insights
-- MobileDashboard.tsx
+- apiBase.ts
+- Bet
+- selectionDisplayResult.ts
+- pool.ts
 - ui/index.ts
+- FilteredBetsSummary.tsx
 - religar-bot.sh
-- tapHaptic
+- importDedup.ts
 - bookie_accounts
 - ref_node_assert
+- LongPressController
 - 026_clv_agent_runs.sql
+- initialData.ts
 - betclic-session.test.js
+- usePreferences.ts
+- platform.ts
 - 020_daily_odds.sql
 - scripts
 - index.tsx
@@ -151,24 +159,24 @@
 2. `authFetch()` - 66 edges
 3. `parseJsonResponse()` - 64 edges
 4. `apiError` - 63 edges
-5. `Bet` - 59 edges
+5. `Bet` - 63 edges
 6. `isNativeApp()` - 40 edges
 7. `messageOf()` - 39 edges
-8. `TKey` - 33 edges
-9. `safeNum()` - 31 edges
-10. `App()` - 25 edges
+8. `TKey` - 34 edges
+9. `safeNum()` - 34 edges
+10. `BetsManager()` - 28 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `runImport()` --calls--> `importBetsFromFile()`  [EXTRACTED]
-  test/app/bankroll-backup.test.ts → src/lib/dataTransfer.ts
 - `lerJogo()` --calls--> `readMatchPage()`  [EXTRACTED]
   agent/clv-agent.ts → lib/betclicOdds.ts
-- `lerCategorias()` --calls--> `categoriasDaPagina()`  [EXTRACTED]
+- `lerCategorias()` --calls--> `cabecalhosDaPagina()`  [EXTRACTED]
   agent/clv-agent.ts → lib/betclicGrpc.ts
 - `fetchMatch()` --calls--> `readMatchPage()`  [EXTRACTED]
   routes/clvRoutes.ts → lib/betclicOdds.ts
-- `BetsManager()` --calls--> `combineClosingOdds()`  [EXTRACTED]
-  src/components/BetsManager.tsx → lib/clvClosingOdds.ts
+- `BotPanel()` --calls--> `lastCaptureRun()`  [EXTRACTED]
+  src/components/BotPanel.tsx → lib/clvAgentHealth.ts
+- `BotPanel()` --calls--> `clvAgentSilent()`  [EXTRACTED]
+  src/components/BotPanel.tsx → lib/clvAgentHealth.ts
 
 ## Import Cycles
 - None detected.
@@ -178,15 +186,15 @@
 - **Sports Betting Tracking Motif** — public_pwa_192x192_betting_slip, public_pwa_192x192_soccer_ball, public_pwa_192x192_performance_bar_chart [INFERRED 0.85]
 - **Sports Analytics Branding** — public_pwa_512x512_bettrackr_pwa_icon, public_pwa_512x512_football, public_pwa_512x512_performance_analytics, public_pwa_512x512_upward_trend, public_pwa_512x512_betting_ticket [INFERRED 0.95]
 
-## Communities (160 total, 44 thin omitted)
+## Communities (168 total, 45 thin omitted)
 
 ### Community 0 - "bankroll.ts"
-Cohesion: 0.23
-Nodes (9): calculateBankroll(), countsTowardsBalance(), countsTowardsExposure(), dayOf(), Event, round2(), toTimestamp(), BankrollMovementKind (+1 more)
+Cohesion: 0.15
+Nodes (15): amountText(), BankrollCard(), BankrollCardProps, KINDS, todayKey(), calculateBankroll(), countsTowardsBalance(), countsTowardsExposure() (+7 more)
 
 ### Community 1 - "background.js"
 Cohesion: 0.07
-Nodes (52): accountsForBookmaker(), betanoRequestId(), betanoTokenWaiters, betPayload(), BETTRACKR_APP_URLS, closingOddsEnabled(), configForImport(), detectBookmakerUsernames() (+44 more)
+Nodes (51): accountsForBookmaker(), betanoTokenWaiters, betPayload(), BETTRACKR_APP_URLS, closingOddsEnabled(), configForImport(), detectBookmakerUsernames(), ensureBetanoHistoryTab() (+43 more)
 
 ### Community 2 - "instalar.sh"
 Cohesion: 0.34
@@ -202,11 +210,11 @@ Nodes (35): @capacitor/cli, esbuild, devDependencies, adm-zip, @capacitor/cli, e
 
 ### Community 5 - "insightsRoutes.ts"
 Cohesion: 0.06
-Nodes (77): betClv(), betClvAtTakenPrice(), betClvNoVig(), ClvBet, ClvBetResult, clvDuplicateKey(), clvEntre(), ClvSelection (+69 more)
+Nodes (79): betClv(), betClvAtTakenPrice(), betClvNoVig(), ClvBet, ClvBetResult, clvDuplicateKey(), clvEntre(), ClvSelection (+71 more)
 
 ### Community 6 - "mapper.js"
-Cohesion: 0.19
-Nodes (18): refOf, amountOrNull(), betclicRef(), betclicSelectionResult(), calc(), cashoutReturn(), formatDateTime(), isCashoutResult() (+10 more)
+Cohesion: 0.26
+Nodes (15): amountOrNull(), betclicRef(), betclicSelectionResult(), calc(), cashoutReturn(), formatDateTime(), isCashoutResult(), mapBet() (+7 more)
 
 ### Community 7 - "compilerOptions"
 Cohesion: 0.06
@@ -221,32 +229,32 @@ Cohesion: 0.05
 Nodes (43): accountBox, accountChoices, accountHints, accountOptionsByKey, accountsBox, accountSelects, accountUser, applyDetectedUsernames() (+35 more)
 
 ### Community 12 - "botWatch.ts"
-Cohesion: 0.17
-Nodes (20): alertTabFor(), botAlertText(), CLV_ALERT_KIND, clvAgentAlertText(), ClvWatchSummary, formatDuration(), Lang, pushBotAlert() (+12 more)
+Cohesion: 0.10
+Nodes (35): alertTabFor(), BotActivity, botAlertText(), CLV_AGENT_FAILING_AFTER_MS, CLV_ALERT_KIND, clvAgentAlertText(), ClvWatchSummary, formatDuration() (+27 more)
 
 ### Community 13 - "marco0.ts"
 Cohesion: 0.13
 Nodes (31): [cmd, arg], cmdBets(), cmdCleanup(), cmdEnrol(), cmdLogin(), cmdVaultImport(), KEY_FILE, load() (+23 more)
 
 ### Community 14 - "types.ts"
-Cohesion: 0.15
-Nodes (27): ScreenshotImporter(), FormSelection, nowLocal(), useBetForm(), combineFormOdds(), FormSelectionRow, mergeSelection(), AVAILABLE_BOOKMAKERS (+19 more)
+Cohesion: 0.16
+Nodes (26): ScreenshotImporter(), FormSelection, FormMoney, combineFormOdds(), FormSelectionRow, mergeSelection(), AVAILABLE_BOOKMAKERS, Bookmaker (+18 more)
 
 ### Community 15 - "clvRoutes.ts"
 Cohesion: 0.10
-Nodes (30): betclicMatchPath(), devig(), leadMinutesFrom(), asArray(), BetRow, CAPTURE_CUTOFF_MIN, CAPTURE_WINDOW_MIN, curaDeHorario() (+22 more)
+Nodes (28): betclicMatchPath(), devig(), leadMinutesFrom(), MatchPage, asArray(), BetRow, CAPTURE_CUTOFF_MIN, CAPTURE_WINDOW_MIN (+20 more)
 
 ### Community 16 - "MobileBets.tsx"
-Cohesion: 0.12
-Nodes (13): BULK_MONEY_OPTIONS, BULK_STATUS_OPTIONS, CLV_OPTIONS, formatDay(), KeyOption, MONEY_OPTIONS, SORT_OPTIONS, SortField (+5 more)
+Cohesion: 0.08
+Nodes (23): BetsManagerProps, ClvLockInline(), ClvLockPanel(), ClvLockProps, BetFormDefaults, BetSelectionAction, betSelectionReducer(), BetSelectionState (+15 more)
 
 ### Community 18 - "inject-betano.js"
 Cohesion: 0.31
 Nodes (9): emitIdentity(), fetchCustomerIdFromApi(), fetchUsernameFromBalance(), headersToObject(), isBetanoRequest(), maybeCaptureIdentityFromResponse(), readInitialStateIdentity(), rememberHeaders() (+1 more)
 
 ### Community 19 - "backStack.ts"
-Cohesion: 0.29
-Nodes (7): BackEntry, push(), remove(), stack, useBackHandler(), SheetPage(), SheetPageProps
+Cohesion: 0.25
+Nodes (8): BackEntry, push(), remove(), stack, useBackHandler(), BottomSheet(), BottomSheetProps, SheetPage()
 
 ### Community 20 - "Sports Betting Analytics"
 Cohesion: 0.70
@@ -256,9 +264,9 @@ Nodes (5): Betting Slip, Performance Bar Chart, Soccer Ball, Sports Betting Anal
 Cohesion: 0.50
 Nodes (5): Betting Ticket, BetTrackr PWA Icon, Football, Performance Analytics, Upward Trend
 
-### Community 22 - "mapper-solverde.js"
-Cohesion: 0.31
-Nodes (12): runSolverdeImport(), flattenSelections(), formatDateTime(), isCashoutStatus(), mapSolverdeBet(), mapSolverdeBets(), mapStatus(), normalize() (+4 more)
+### Community 22 - "importers.test.js"
+Cohesion: 0.16
+Nodes (20): createSixMonthWindows(), EARLIEST_HISTORY, fetchBetanoHistory(), fetchPages(), mapBetclicBet, flattenSelections(), formatDateTime(), isCashoutStatus() (+12 more)
 
 ### Community 23 - "inject.js"
 Cohesion: 0.32
@@ -269,20 +277,20 @@ Cohesion: 0.46
 Nodes (5): cleanBaseUrl(), cleanUserId(), responseError(), runAfterBettrackrVerification(), verifyBettrackrIdentity()
 
 ### Community 25 - "adminRoutes.ts"
-Cohesion: 0.12
-Nodes (24): accessFromRow(), AccessSource, asDate(), ENTITLED_SQL, hasBotAccess(), iso(), isStaff(), loadAccess() (+16 more)
+Cohesion: 0.10
+Nodes (29): BET_SELECT_COLUMNS, accessFromRow(), AccessSource, AccessState, asDate(), ENTITLED_SQL, hasBotAccess(), iso() (+21 more)
 
-### Community 27 - "Bet"
-Cohesion: 0.14
-Nodes (20): BetsManagerProps, BookieAccountsCardProps, ClosingOddsModalProps, DashboardProps, ScreenshotImporterProps, InitialAppData, Window, StoredUser (+12 more)
+### Community 27 - "dataTransfer.ts"
+Cohesion: 0.11
+Nodes (18): LocalizedError, BANKROLL_KINDS, buildBetsCSV(), importBetsFromFile(), ImportResult, parseCSV(), readCSV(), sanitizeBankrollMovements() (+10 more)
 
 ### Community 28 - "server.ts"
-Cohesion: 0.06
-Nodes (22): connect(), getPool(), query(), Bucket, rateLimit(), ref_node_child_process, ref_node_util, router (+14 more)
+Cohesion: 0.07
+Nodes (16): Bucket, rateLimit(), ref_node_child_process, ref_node_util, router, router, router, router (+8 more)
 
-### Community 29 - "importers.test.js"
-Cohesion: 0.18
-Nodes (16): createSixMonthWindows(), EARLIEST_HISTORY, fetchBetanoHistory(), fetchPages(), fetchBetclicHistory(), comparableExisting(), importedBetChanged(), importKeyOf() (+8 more)
+### Community 29 - "import-utils.js"
+Cohesion: 0.50
+Nodes (7): comparableExisting(), importedBetChanged(), importKeyOf(), indexExistingBets(), metadataOf(), reconcileImportedBets(), stable()
 
 ### Community 30 - "users"
 Cohesion: 0.11
@@ -297,40 +305,40 @@ Cohesion: 0.08
 Nodes (23): ref_node_fs, ref_node_path, ref_node_url, distDir, EXCLUDE, root, versionFile, zipFile (+15 more)
 
 ### Community 36 - "mapper-betano.js"
-Cohesion: 0.24
-Nodes (16): runBetanoImport(), waitForBetanoTokens(), betanoRef(), CASHOUT_STATUS_TOKENS, dateTime(), flattenSelections(), isBetanoCashout(), mapBetanoBet() (+8 more)
+Cohesion: 0.18
+Nodes (19): betanoRequestId(), fetchBetanoBets(), requestBetanoPage(), runBetanoImport(), waitForBetanoTokens(), betanoRef(), CASHOUT_STATUS_TOKENS, dateTime() (+11 more)
 
 ### Community 37 - "authApi.ts"
-Cohesion: 0.16
-Nodes (19): AuthPage(), handleSubmit(), AuthPageProps, Mode, ERROR_KEYS, MIN_PASSWORD_LENGTH, apiUrl(), AuthError (+11 more)
+Cohesion: 0.13
+Nodes (24): AccountPanel(), AccountPanelProps, handleSubmit(), ERROR_KEYS, MIN_PASSWORD_LENGTH, apiUrl(), AuthError, changePassword() (+16 more)
 
 ### Community 48 - "DesktopApp.tsx"
-Cohesion: 0.11
-Nodes (18): DesktopApp, AccountPanel(), AccountPanelProps, BrandMark(), AdminDashboard, AIInsights, BetsManager, BotPanel (+10 more)
+Cohesion: 0.12
+Nodes (15): DesktopApp, AuthPage(), AuthPageProps, Mode, BrandMark(), AdminDashboard, AIInsights, BetsManager (+7 more)
 
 ### Community 49 - "vault.ts"
 Cohesion: 0.23
 Nodes (12): decryptFromFile(), deriveKey(), encryptToFile(), readPassphrase(), saveSession(), saveVault(), SessionState, VaultContents (+4 more)
 
 ### Community 50 - "BotPanel.tsx"
-Cohesion: 0.10
-Nodes (21): clvAgentSilent(), lastCaptureRun(), ActivationBadge(), BotMode, BotPanel(), ClvAgentStaleBanner(), ClvRunRow(), isBetclic() (+13 more)
+Cohesion: 0.14
+Nodes (19): ActivationBadge(), ActivationCard(), BotMode, BotPanel(), ClvAgentStaleBanner(), isBetclic(), loadHiddenAccounts(), RunCard() (+11 more)
 
 ### Community 51 - "MobileAdmin.tsx"
-Cohesion: 0.10
-Nodes (42): AdminDashboard(), AdminDashboardProps, DeleteDialog(), GrantDialog(), RevokeDialog(), TONE, TrialDialog(), NotificationsPanel() (+34 more)
+Cohesion: 0.15
+Nodes (19): AdminDashboard(), AdminDashboardProps, DeleteDialog(), GrantDialog(), RevokeDialog(), TONE, TrialDialog(), ACCESS_KEY (+11 more)
 
 ### Community 52 - "Settings.tsx"
-Cohesion: 0.10
-Nodes (33): BankrollCard(), BankrollCardProps, KINDS, todayKey(), Settings(), SettingsProps, ACTION_KEYS, auditAction() (+25 more)
+Cohesion: 0.15
+Nodes (31): BetclicImportProps, BookieAccountsCard(), BookieAccountsCardProps, PaywallNoticeProps, Settings(), SettingsProps, SubscriptionCardProps, ACTION_KEYS (+23 more)
 
-### Community 53 - "parseJsonResponse"
-Cohesion: 0.17
-Nodes (28): AIInsights(), ActivationCard(), useBets(), apiError, parseJsonResponse(), BetVerdict, EvaluatedLeg, requestBetEvaluation() (+20 more)
+### Community 53 - "betsApi.ts"
+Cohesion: 0.19
+Nodes (23): combineClosingOdds(), validClosingOdd(), useBets(), ApiBetRow, betBatches(), createBet(), createBets(), deleteAllBets() (+15 more)
 
 ### Community 54 - "src/index.ts"
-Cohesion: 0.17
-Nodes (24): deleteContextToken(), fetchFreshToken(), heartbeat(), pushContextToken(), AccountRuntime, Credential, discoverLocalAccounts(), enrolAndSave() (+16 more)
+Cohesion: 0.16
+Nodes (25): deleteContextToken(), fetchActivations(), fetchFreshToken(), heartbeat(), pushContextToken(), AccountRuntime, Credential, discoverLocalAccounts() (+17 more)
 
 ### Community 55 - "softAuthenticator.ts"
 Cohesion: 0.18
@@ -340,89 +348,89 @@ Nodes (20): AssertionResult, buildAttestationObject(), buildAuthData(), buildCli
 Cohesion: 0.25
 Nodes (12): aceite(), args, fixtureOut, grupos(), htmlFile, listagemDeJogos(), listar, main() (+4 more)
 
-### Community 57 - "lib/push.ts"
-Cohesion: 0.29
-Nodes (9): accessToken(), buildFcmMessage(), isDeadToken(), parseServiceAccount(), PUSH_CHANNEL_ID, PushMessage, PushResult, sendPush() (+1 more)
+### Community 57 - "MobileDashboard.tsx"
+Cohesion: 0.14
+Nodes (19): chave(), normalizeSport(), POR_CHAVE, SPORT_ALIASES, hasBetsWithoutSport(), lacksSport(), listSports(), matchesSportFilter() (+11 more)
 
 ### Community 58 - "MobileInsights.tsx"
 Cohesion: 0.11
-Nodes (24): AIInsightsProps, AiProgress(), ConfidenceDots(), InsightsResponse, Pick, PickClv, toneClasses(), evalStepsFor() (+16 more)
+Nodes (29): AIInsights(), AIInsightsProps, AiProgress(), ConfidenceDots(), InsightsResponse, Pick, PickClv, toneClasses() (+21 more)
 
-### Community 59 - "ref_bun_test"
-Cohesion: 0.13
-Nodes (26): fetchBetclicBets(), FetchBetsOptions, fetchPage(), Activation, BettrackrConfig, extractImportKey(), fetchActivations(), HeartbeatPayload (+18 more)
+### Community 59 - "sync.ts"
+Cohesion: 0.12
+Nodes (26): fetchBetclicBets(), FetchBetsOptions, fetchPage(), Activation, BettrackrConfig, extractImportKey(), HeartbeatPayload, KnownBet (+18 more)
 
-### Community 60 - "settingsApi.ts"
-Cohesion: 0.38
-Nodes (8): useLanguageSync(), fetchSettings(), normalizeLanguage(), normalizeSettings(), SUPPORTED_LANGUAGES, updateEnabledBookmakers(), updateLanguage(), UserSettings
+### Community 60 - "App.tsx"
+Cohesion: 0.28
+Nodes (9): App(), useLanguageSync(), useTheme(), getStoredUser(), isAuthenticated(), updateLanguage(), AppTab, tabFromPath() (+1 more)
 
-### Community 61 - "useI18n"
+### Community 61 - "TKey"
 Cohesion: 0.11
-Nodes (23): BetclicImport(), BetclicImportProps, EXTENSION_BOOKIE_KEYS, EXTENSION_BOOKIES, importSummary(), InstallSteps(), loadAccountChoices(), BookieAccountsCard() (+15 more)
+Nodes (22): BetclicImport(), EXTENSION_BOOKIE_KEYS, EXTENSION_BOOKIES, importSummary(), InstallSteps(), loadAccountChoices(), EnabledBookmakersCard(), EnabledBookmakersCardProps (+14 more)
 
 ### Community 62 - "betclicOdds.ts"
-Cohesion: 0.15
-Nodes (20): collectMarkets(), collectSelectionOdds(), FairOdd, findCompetition(), findKickoffUtc(), findMatchNode(), kickoffMs(), lisbonOffsetMs() (+12 more)
+Cohesion: 0.16
+Nodes (19): collectMarkets(), collectSelectionOdds(), FairOdd, findCompetition(), findKickoffUtc(), findMatchNode(), kickoffMs(), lisbonOffsetMs() (+11 more)
 
 ### Community 63 - "clv-agent.ts"
 Cohesion: 0.19
 Nodes (21): betclicPath(), bettrackr(), correr(), descobrirJogos(), dorme(), hojeEmLisboa(), lerCategorias(), lerJogo() (+13 more)
 
-### Community 64 - "messageOf"
-Cohesion: 0.32
-Nodes (16): Social(), SocialProps, messageOf(), acceptFriendRequest(), fetchFriendBets(), listFriends(), listRequests(), removeFriend() (+8 more)
+### Community 64 - "parseJsonResponse"
+Cohesion: 0.34
+Nodes (16): Social(), SocialProps, parseJsonResponse(), acceptFriendRequest(), fetchFriendBets(), listFriends(), listRequests(), removeFriend() (+8 more)
 
-### Community 65 - "useAccounts.ts"
-Cohesion: 0.53
-Nodes (7): useAccounts(), ApiAccountRow, createAccount(), deleteAccount(), fetchAccounts(), mapAccountFromApi(), renameAccount()
+### Community 65 - "messageOf"
+Cohesion: 0.33
+Nodes (10): useAccounts(), useSubscription(), ApiAccountRow, createAccount(), deleteAccount(), fetchAccounts(), mapAccountFromApi(), renameAccount() (+2 more)
 
 ### Community 66 - "O bot completo (Metade A)"
 Cohesion: 0.08
 Nodes (23): 0. Preparar, 1. Mover a chave para o cofre cifrado, 1. Obter o teu Bearer token da Betclic, 2. Registar a passkey de teste, 2. Uma passagem em dry-run (nao envia nada, so imprime), 3. A serio: enviar para o BetTrackr, 3. Entrar com ela — a pergunta do teste, 4. A correr sozinho de 30 em 30 min (telemovel / Termux, como o CLV) (+15 more)
 
-### Community 67 - "AuthenticatedRequest"
-Cohesion: 0.21
-Nodes (8): CAMPOS_DA_METADATA, CAMPOS_DA_PERNA, comClvSeEntitled(), semClv(), AccessState, AccessRequest, AuthenticatedRequest, router
+### Community 67 - "clvVisibility.ts"
+Cohesion: 0.38
+Nodes (4): CAMPOS_DA_METADATA, CAMPOS_DA_PERNA, comClvSeEntitled(), semClv()
 
 ### Community 68 - "compilerOptions"
 Cohesion: 0.12
 Nodes (15): compilerOptions, esModuleInterop, lib, module, moduleResolution, noEmit, skipLibCheck, strict (+7 more)
 
-### Community 69 - "betStatus.ts"
-Cohesion: 0.27
-Nodes (10): CASHOUT_TOKENS, compactStatusToken(), hasCashoutSignal(), isCashoutStatusValue(), normalizeBetStatus(), parseBetMetadata(), STATUS_ALIASES, statusToken() (+2 more)
+### Community 69 - "ref_bun_test"
+Cohesion: 0.22
+Nodes (11): ref_bun_test, CASHOUT_TOKENS, compactStatusToken(), hasCashoutSignal(), isCashoutStatusValue(), normalizeBetStatus(), parseBetMetadata(), STATUS_ALIASES (+3 more)
 
 ### Community 70 - "botRoutes.ts"
 Cohesion: 0.23
 Nodes (8): activationConfigured(), activationKeyMaterial(), decryptToken(), deriveKey(), encryptToken(), resolveBotAlert(), router, ORIG
 
-### Community 71 - "NotificationsPanel.tsx"
-Cohesion: 0.19
-Nodes (12): BOT_STALL_KEYS, BotAlertBanner(), CARD, NotificationItem(), NotificationsMode, STALL_KEYS, StalledBody(), StallKeys (+4 more)
+### Community 71 - "useI18n"
+Cohesion: 0.12
+Nodes (23): ClvRunRow(), RunRow(), useRunFormat(), FreebetAsterisk(), BOT_STALL_KEYS, BotAlertBanner(), CARD, NotificationItem() (+15 more)
 
 ### Community 72 - "bot/package.json"
 Cohesion: 0.17
 Nodes (11): description, name, private, scripts, marco0, once, start, test (+3 more)
 
-### Community 84 - "App.tsx"
-Cohesion: 0.10
-Nodes (30): App(), AppProps, makeInitialLogs(), useAuditLog(), DEFAULT_PREFERENCES, detectLanguage(), loadPreferences(), usePreferences() (+22 more)
+### Community 84 - "navigation.ts"
+Cohesion: 0.24
+Nodes (10): ADMIN_NAV_ITEM, BOT_NAV_ITEM, canSeeAdmin(), canSeeBot(), NAV_ITEMS, navItemsFor(), NOTIFICATIONS_VIEW_SEARCH, StoredUser (+2 more)
 
-### Community 85 - "TKey"
-Cohesion: 0.31
-Nodes (8): AllSourcesImportResult, BookmakerImportResult, LocalizedError, ImportResult, TVars, TKey, SubscriptionDisplay, AuditDetail
+### Community 85 - "useAuditLog.ts"
+Cohesion: 0.67
+Nodes (3): makeInitialLogs(), useAuditLog(), AuditDetail
 
 ### Community 86 - "isNativeApp"
-Cohesion: 0.11
-Nodes (30): INCLUDED, PaywallNotice(), PaywallNoticeProps, INCLUDED, SubscriptionCard(), SubscriptionCardProps, TONE_BADGE, ERROR_KEYS (+22 more)
+Cohesion: 0.16
+Nodes (23): INCLUDED, PaywallNotice(), INCLUDED, SubscriptionCard(), TONE_BADGE, ERROR_KEYS, useBillingActions(), CheckoutOutcome (+15 more)
 
 ### Community 87 - "billingRoutes.ts"
-Cohesion: 0.15
-Nodes (18): accessEndsAt(), cancelAllSubscriptions(), cancelStripeSubscription(), ensureCustomer(), FINISHED_STATUSES, getStripe(), isEnding(), isMissing() (+10 more)
+Cohesion: 0.12
+Nodes (22): accessEndsAt(), cancelAllSubscriptions(), cancelStripeSubscription(), ensureCustomer(), FINISHED_STATUSES, getStripe(), isEnding(), isFinishedStatus() (+14 more)
 
-### Community 88 - "clv-agent-watch.test.ts"
-Cohesion: 0.29
-Nodes (4): BotActivity, CLV_AGENT_FAILING_AFTER_MS, CLV_AGENT_STALL_AFTER_MS, NOW
+### Community 88 - "adminApi.ts"
+Cohesion: 0.26
+Nodes (18): useAdminPanel(), AdminAuditEntry, AdminOverview, AdminUser, AdminUserFilter, AdminUsersPage, call(), deleteUser() (+10 more)
 
 ### Community 89 - "gen-icons.mjs"
 Cohesion: 0.18
@@ -437,68 +445,96 @@ Cohesion: 0.38
 Nodes (11): aviso(), buscar(), correr(), diz(), erro(), expande(), ficheiros_de(), sem_horario() (+3 more)
 
 ### Community 92 - "authMiddleware.ts"
-Cohesion: 0.13
-Nodes (11): authenticatedUserFromRequest(), authenticateToken(), cookieValue(), getJwtSecret(), SESSION_COOKIE, tokenFromRequest(), getJwtSecret(), KNOWN_CLIENTS (+3 more)
+Cohesion: 0.12
+Nodes (13): authenticatedUserFromRequest(), authenticateToken(), cookieValue(), getJwtSecret(), SESSION_COOKIE, tokenFromRequest(), getJwtSecret(), KNOWN_CLIENTS (+5 more)
 
 ### Community 93 - "betsRoutes.ts"
-Cohesion: 0.09
-Nodes (27): BET_SELECT_COLUMNS, asSelections(), CLOSING_ODD_LEG_KEYS, CLOSING_ODD_META_KEYS, closingOddUntouched(), combineClosingOdds(), dbErrorMessage(), handleBatch() (+19 more)
+Cohesion: 0.11
+Nodes (24): asSelections(), CLOSING_ODD_LEG_KEYS, CLOSING_ODD_META_KEYS, closingOddUntouched(), combineClosingOdds(), dbErrorMessage(), forViewer(), handleBatch() (+16 more)
 
 ### Community 96 - "haptics.ts"
-Cohesion: 0.13
-Nodes (17): haptics(), ImpactWeight, NotificationKind, notifyHaptic(), selectionHaptic(), PullToRefresh(), PullToRefreshProps, SwipeableRow() (+9 more)
+Cohesion: 0.11
+Nodes (20): haptics(), ImpactWeight, NotificationKind, notifyHaptic(), tapHaptic(), FAB(), FABProps, ChipOption (+12 more)
 
 ### Community 97 - "make-admin.mjs"
 Cohesion: 0.33
 Nodes (5): botuser, founder, isLocalDb, pool, remove
 
-### Community 99 - "requestBetclicToken"
-Cohesion: 0.83
-Nodes (4): requestBetclicToken(), finish(), onMessage(), onMessage()
+### Community 99 - "BetsManager"
+Cohesion: 0.28
+Nodes (12): BetsManager(), useBetForm(), formMoneyOf(), formOdd(), untouchedReturns(), withoutCashoutSignal(), localDay(), localMinute() (+4 more)
 
 ### Community 101 - "BetsManager.tsx"
-Cohesion: 0.05
-Nodes (60): chave(), normalizeSport(), POR_CHAVE, SPORT_ALIASES, ref_node_test, BetsManager(), BULK_MONEY_OPTIONS, BULK_STATUS_OPTIONS (+52 more)
+Cohesion: 0.11
+Nodes (34): BULK_MONEY_OPTIONS, BULK_STATUS_OPTIONS, SortDirection, SortField, Dashboard(), DashboardBetsFilters, FilterDropdown(), FilterDropdownOption (+26 more)
 
 ### Community 102 - "authFetch"
-Cohesion: 0.36
-Nodes (10): useBankroll(), authFetch(), SessionExpiredError, ApiMovementRow, createMovement(), deleteMovement(), fetchMovements(), mapMovementFromApi() (+2 more)
+Cohesion: 0.22
+Nodes (19): useBankroll(), useNotifications(), fetchMemberBets(), apiError, authFetch(), ApiMovementRow, createMovement(), deleteMovement() (+11 more)
 
 ### Community 105 - "MobileApp.tsx"
-Cohesion: 0.16
-Nodes (14): MobileApp, AccountSheet(), runTopBackHandler(), exitNativeApp(), setThemeColorMeta(), useAndroidBackButton(), useNativeChrome(), MobileBets (+6 more)
+Cohesion: 0.15
+Nodes (13): MobileApp, runTopBackHandler(), exitNativeApp(), setThemeColorMeta(), useAndroidBackButton(), useNativeChrome(), MobileAdmin, MobileBets (+5 more)
 
 ### Community 109 - "closing-odds.js"
 Cohesion: 0.13
-Nodes (30): getSnapshots(), readCurrentOdds(), readMatchOdds(), runClosingOddsPass(), scheduleClosingOddsAlarm(), writeClosingOdd(), acceptSnapshot(), betclicMatchPath() (+22 more)
+Nodes (31): getSnapshots(), readCurrentOdds(), readMatchOdds(), runClosingOddsPass(), scheduleClosingOddsAlarm(), writeClosingOdd(), acceptSnapshot(), betclicMatchPath() (+23 more)
 
-### Community 115 - "apiError.ts"
-Cohesion: 0.13
-Nodes (18): usePushNotifications(), BotStallState, ClvAgentStalledData, fetchNotifications(), markNotificationsRead(), NotificationsPage, registerPushDevice(), unregisterPushDevice() (+10 more)
+### Community 115 - "src/lib/push.ts"
+Cohesion: 0.21
+Nodes (9): PushStatus(), usePushNotifications(), forgetPushDevice(), getPushPermission(), loadPlugin(), PUSH_RECEIVED_EVENT, PushPermission, startPush() (+1 more)
 
 ### Community 118 - "betclicGrpc.ts"
 Cohesion: 0.21
-Nodes (15): lerCategoria(), bytesDe(), Campo, campos(), campoTexto(), categoriasDaPagina(), comoSelecao(), GRPC_HEADERS (+7 more)
+Nodes (15): lerCategoria(), bytesDe(), cabecalhosDaPagina(), Campo, campos(), campoTexto(), comoSelecao(), GRPC_HEADERS (+7 more)
 
-### Community 133 - "MobileDashboard.tsx"
-Cohesion: 0.10
-Nodes (25): ClosingOddsModal(), describeLeg(), legKey(), MemberProfile(), MemberProfileProps, statusMeta(), ClosingOddsSheet(), describeLeg() (+17 more)
+### Community 131 - "apiBase.ts"
+Cohesion: 0.21
+Nodes (7): API_BASE, configured, UPDATE_BASES, initLiveUpdate(), procurarAtualizacao(), VersaoRemota, hideSplashScreen()
+
+### Community 133 - "Bet"
+Cohesion: 0.14
+Nodes (22): ClosingOddsModal(), ClosingOddsModalProps, describeLeg(), legKey(), DashboardProps, MemberProfile(), MemberProfileProps, statusMeta() (+14 more)
+
+### Community 135 - "selectionDisplayResult.ts"
+Cohesion: 0.18
+Nodes (7): ref_node_test, createLongPressController(), LongPressOptions, TimerHandle, resolveSelectionDisplayResult(), SelectionDisplayResult, EXPECTED_PT
+
+### Community 136 - "pool.ts"
+Cohesion: 0.20
+Nodes (6): connect(), getPool(), query(), Kind, router, VALID_KINDS
 
 ### Community 137 - "ui/index.ts"
-Cohesion: 0.21
-Nodes (11): BottomSheet(), BottomSheetProps, ChipGroup(), ChipGroupProps, ListGroup(), ListItem(), ListItemProps, MobileCard() (+3 more)
+Cohesion: 0.15
+Nodes (16): selectionHaptic(), ChipGroup(), ChipGroupProps, ListGroup(), ListItem(), ListItemProps, MobileCard(), SectionHeader() (+8 more)
+
+### Community 138 - "FilteredBetsSummary.tsx"
+Cohesion: 0.36
+Nodes (4): FilteredBetsSummary(), FilteredBetsSummaryProps, calculateFilteredBetsSummary(), selectBetsForFinancialSummary()
 
 ### Community 140 - "religar-bot.sh"
 Cohesion: 0.35
 Nodes (10): aviso(), correr(), diz(), erro(), expande(), log_de(), log_em(), sem_horario() (+2 more)
 
-### Community 142 - "tapHaptic"
-Cohesion: 0.21
-Nodes (9): tapHaptic(), FAB(), FABProps, ChipOption, FilterChips(), FilterChipsProps, Segment, SegmentedControl() (+1 more)
+### Community 142 - "importDedup.ts"
+Cohesion: 0.60
+Nodes (5): bucketOf(), importKeyOf(), instantOf(), onlyNewBets(), sameBet()
+
+### Community 152 - "initialData.ts"
+Cohesion: 0.50
+Nodes (4): AppProps, InitialAppData, Window, StoredUser
 
 ### Community 153 - "betclic-session.test.js"
 Cohesion: 0.19
 Nodes (13): BETCLIC_API_BASE, BETCLIC_TAB_URLS, decodeJwtPayload(), readBetclicTokenFn(), syncBetclicToken(), usableBetclicToken(), withTimeout(), b64() (+5 more)
+
+### Community 154 - "usePreferences.ts"
+Cohesion: 0.60
+Nodes (4): DEFAULT_PREFERENCES, detectLanguage(), loadPreferences(), usePreferences()
+
+### Community 156 - "platform.ts"
+Cohesion: 0.70
+Nodes (4): readOverride(), shouldUseMobileUI(), UiOverride, useMobileUI()
 
 ### Community 179 - "scripts"
 Cohesion: 0.14
@@ -506,7 +542,7 @@ Nodes (14): scripts, android:open, android:sync, build, build:agent, build:bot, 
 
 ### Community 182 - "index.tsx"
 Cohesion: 0.12
-Nodes (24): ErrorBoundary, Props, State, storedLanguage(), EN, buildValue(), DICTS, I18nContext (+16 more)
+Nodes (25): ErrorBoundary, Props, State, storedLanguage(), EN, buildValue(), DICTS, I18nContext (+17 more)
 
 ### Community 195 - "vercel.json"
 Cohesion: 0.20
@@ -525,23 +561,23 @@ Cohesion: 0.83
 Nodes (3): gradlew script, die(), warn()
 
 ## Knowledge Gaps
-- **512 isolated node(s):** `Trabalho`, `Tipo`, `Relatorio`, `LISTAGENS`, `KEY_FILE` (+507 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 703 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **44 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **514 isolated node(s):** `Trabalho`, `Tipo`, `Relatorio`, `LISTAGENS`, `KEY_FILE` (+509 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 710 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **45 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `useI18n()` connect `useI18n` to `messageOf`, `authApi.ts`, `BetsManager.tsx`, `MobileDashboard.tsx`, `NotificationsPanel.tsx`, `types.ts`, `MobileBets.tsx`, `BotPanel.tsx`, `MobileAdmin.tsx`, `Settings.tsx`, `parseJsonResponse`, `isNativeApp`, `apiError.ts`, `index.tsx`, `MobileInsights.tsx`, `Bet`?**
-  _High betweenness centrality (0.035) - this node is a cross-community bridge._
-- **Why does `combineClosingOdds()` connect `clvRoutes.ts` to `insightsRoutes.ts`, `BetsManager.tsx`, `types.ts`, `Settings.tsx`, `parseJsonResponse`, `betsRoutes.ts`?**
-  _High betweenness centrality (0.029) - this node is a cross-community bridge._
-- **Why does `Bet` connect `Bet` to `messageOf`, `bankroll.ts`, `BetsManager.tsx`, `MobileDashboard.tsx`, `insightsRoutes.ts`, `types.ts`, `MobileBets.tsx`, `MobileAdmin.tsx`, `App.tsx`, `Settings.tsx`, `parseJsonResponse`, `betsRoutes.ts`, `useI18n`?**
-  _High betweenness centrality (0.025) - this node is a cross-community bridge._
+- **Why does `Bet` connect `Bet` to `parseJsonResponse`, `bankroll.ts`, `BetsManager`, `BetsManager.tsx`, `insightsRoutes.ts`, `dataTransfer.ts`, `FilteredBetsSummary.tsx`, `types.ts`, `importDedup.ts`, `MobileBets.tsx`, `MobileAdmin.tsx`, `Settings.tsx`, `betsApi.ts`, `navigation.ts`, `initialData.ts`, `MobileDashboard.tsx`, `adminApi.ts`, `App.tsx`?**
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._
+- **Why does `useI18n()` connect `useI18n` to `bankroll.ts`, `Bet`, `FilteredBetsSummary.tsx`, `types.ts`, `MobileBets.tsx`, `authApi.ts`, `DesktopApp.tsx`, `BotPanel.tsx`, `MobileAdmin.tsx`, `Settings.tsx`, `index.tsx`, `MobileDashboard.tsx`, `MobileInsights.tsx`, `TKey`, `parseJsonResponse`, `isNativeApp`, `adminApi.ts`, `BetsManager`, `BetsManager.tsx`, `authFetch`, `src/lib/push.ts`?**
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._
+- **Why does `combineClosingOdds()` connect `betsApi.ts` to `BetsManager`, `insightsRoutes.ts`, `BetsManager.tsx`, `types.ts`, `clvRoutes.ts`, `dataTransfer.ts`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
 - **What connects `Trabalho`, `Tipo`, `Relatorio` to the rest of the system?**
-  _512 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _514 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `background.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.06766917293233082 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07017543859649122 - nodes in this community are weakly interconnected._
 - **Should `dependencies` be split into smaller, more focused modules?**
   _Cohesion score 0.06451612903225806 - nodes in this community are weakly interconnected._
 - **Should `devDependencies` be split into smaller, more focused modules?**

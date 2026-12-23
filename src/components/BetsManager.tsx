@@ -23,17 +23,16 @@ import {
 import { Bet, BookieAccount, Selection, BetStatus, BetType, FreebetType } from "../types";
 import { calculateBetReturnAndProfit, AVAILABLE_BOOKMAKERS, parseDecimal, safeNum, selectBetsForFinancialSummary } from "../utils";
 import { defaultFreebetTypeFor } from "../lib/bookmakers";
-import { hasCashoutSignal } from "../lib/betStatus";
+import { withoutCashoutSignal } from "../lib/betStatus";
 import FilterDropdown from "./FilterDropdown";
 import FilteredBetsSummary from "./FilteredBetsSummary";
 import FiltersBar from "./FiltersBar";
 import { betClv, combineClosingOdds, needsClosingOdd, originalOddOf } from "../lib/clv";
 import { ClvLockInline } from "./ClvLock";
-import {
-  combineFormOdds,
-  mergeSelection,
-  type FormSelectionRow,
-} from "../lib/betFormSelections";
+import { mergeSelection, type FormSelectionRow } from "../lib/betFormSelections";
+import { formMoneyOf, formOdd, untouchedReturns } from "../lib/betFormMoney";
+import { localMinute } from "../lib/localTime";
+import type { BetFormDefaults } from "../hooks/useBetForm";
 import TimeframeFilter, {
   EMPTY_TIMEFRAME_FILTER,
   resolveTimeframeRange,
@@ -59,11 +58,14 @@ interface BetsManagerProps {
   bets: Bet[];
   currency: string;
   accounts?: BookieAccount[];
-  onAddBet: (bet: Bet) => void | Promise<void>;
-  onAddBets: (bets: Bet[]) => void | Promise<void>;
-  onUpdateBet: (bet: Bet) => void | Promise<void>;
-  onIgnoreBet: (id: string, ignored: boolean, comment?: string | null) => void | Promise<void>;
-  onDeleteBet: (id: string) => void | Promise<void>;
+  /** Casa e stake com que uma aposta nova começa (Definições). */
+  defaults: BetFormDefaults;
+  // Todas dizem se a ação ficou mesmo feita.
+  onAddBet: (bet: Bet) => Promise<boolean>;
+  onAddBets: (bets: Bet[]) => Promise<boolean>;
+  onUpdateBet: (bet: Bet) => Promise<boolean>;
+  onIgnoreBet: (id: string, ignored: boolean, comment?: string | null) => Promise<boolean>;
+  onDeleteBet: (id: string) => Promise<boolean>;
   initialSearch?: string;
   // O CLV é funcionalidade paga. A false, a coluna dá lugar a um cadeado e o
   // filtro por CLV desaparece - filtrar por um valor que não vem do servidor
@@ -103,6 +105,7 @@ const BULK_MONEY_OPTIONS: { value: string; key: TKey }[] = [
 export default function BetsManager({ 
   bets, 
   currency, 
+  defaults,
   onAddBet,
   onAddBets,
   onUpdateBet,
@@ -189,6 +192,7 @@ export default function BetsManager({
   }
   const [isConfirmingBulkDelete, setIsConfirmingBulkDelete] = useState(false);
   const [isBulkActionRunning, setIsBulkActionRunning] = useState(false);
+  const [bulkError, setBulkError] = useState<string | null>(null);
   // Editar em massa (só campos comuns) e ignorar/repor em massa.
   const [isBulkEditOpen, setIsBulkEditOpen] = useState(false);
   const [isBulkIgnoreOpen, setIsBulkIgnoreOpen] = useState(false);
@@ -202,6 +206,7 @@ export default function BetsManager({
 
   // Form / Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSavingForm, setIsSavingForm] = useState(false);
   const [editingBet, setEditingBet] = useState<Bet | null>(null);
   const [detailBet, setDetailBet] = useState<Bet | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -247,8 +252,8 @@ export default function BetsManager({
 
   // Combined Odd Calculator based on selections
   const calculatedOdd = useMemo(
-    () => combineFormOdds(formSelections, parseDecimal),
-    [formSelections],
+    () => formOdd(formSelections, editingBet),
+    [formSelections, editingBet],
   );
 
   // Real-time calculations for potential return in the form
@@ -269,6 +274,21 @@ export default function BetsManager({
   );
 
   const potentialWinningsInfo = useMemo(() => {
+    const untouched = untouchedReturns(
+      editingBet,
+      {
+        status: formStatus,
+        stake: formStake,
+        isFreebet: formIsFreebet,
+        freebetType: formFreebetType,
+        isRiskFree: formIsRiskFree,
+        cashoutReturn: formCashoutReturn,
+        settledReturn: formSettledReturn,
+      },
+      calculatedOdd,
+    );
+    if (untouched) return untouched;
+
     const stakeNum = parseDecimal(formStake) ?? 0;
     const calcs = calculateBetReturnAndProfit(
       stakeNum,
@@ -295,7 +315,7 @@ export default function BetsManager({
     }
 
     return calcs;
-  }, [formStake, calculatedOdd, formStatus, formIsFreebet, formIsRiskFree, formSettledReturn, formCashoutReturn, formFreebetType]);
+  }, [editingBet, formStake, calculatedOdd, formStatus, formIsFreebet, formIsRiskFree, formSettledReturn, formCashoutReturn, formFreebetType]);
 
   const sportOptions = useMemo(() => listSports(bets), [bets]);
   const anyWithoutSport = useMemo(() => hasBetsWithoutSport(bets), [bets]);
@@ -479,8 +499,19 @@ export default function BetsManager({
     });
   };
 
-  const finishBulkAction = () => {
-    applySelectionAction({ type: "clear" });
+  // Corre a ação aposta a aposta. As que falharem ficam selecionadas, com o
+  // aviso à vista, para se poder tentar outra vez só com elas.
+  const runBulkAction = async (targets: Bet[], action: (bet: Bet) => Promise<boolean>) => {
+    setIsBulkActionRunning(true);
+    setBulkError(null);
+    const failed: string[] = [];
+    for (const bet of targets) {
+      if (!(await action(bet))) failed.push(bet.id);
+    }
+    applySelectionAction({ type: "select-only", betIds: failed });
+    if (failed.length > 0) {
+      setBulkError(t("bets.toast.bulkPartial", { done: targets.length - failed.length, total: targets.length }));
+    }
     setIsBulkActionRunning(false);
   };
 
@@ -503,8 +534,7 @@ export default function BetsManager({
       return;
     }
 
-    setIsBulkActionRunning(true);
-    for (const bet of selected) {
+    await runBulkAction(selected, async (bet) => {
       const next: Bet = { ...bet, selections: bet.selections.map(s => ({ ...s })) };
 
       if (changesBookmaker) {
@@ -534,6 +564,7 @@ export default function BetsManager({
       }
       if (changesStatus) {
         next.status = bulkStatus as BetStatus;
+        next.metadata = withoutCashoutSignal(next.metadata);
       }
       if (changesNote) {
         next.notes = next.notes ? `${next.notes}\n${noteToAppend}` : noteToAppend;
@@ -554,9 +585,8 @@ export default function BetsManager({
         next.netProfit = calc.netProfit;
       }
 
-      await onUpdateBet(next);
-    }
-    finishBulkAction();
+      return onUpdateBet(next);
+    });
   };
 
   // Ignorar/repor em massa. Se todas as selecionadas já estão ignoradas, o
@@ -565,15 +595,7 @@ export default function BetsManager({
     const targets = bets
       .filter(bet => selectedBetIds.has(bet.id))
       .filter(b => (ignored ? !b.isIgnored : b.isIgnored));
-    if (targets.length === 0) {
-      finishBulkAction();
-      return;
-    }
-    setIsBulkActionRunning(true);
-    for (const b of targets) {
-      await onIgnoreBet(b.id, ignored, ignored ? comment : undefined);
-    }
-    finishBulkAction();
+    await runBulkAction(targets, (bet) => onIgnoreBet(bet.id, ignored, ignored ? comment : undefined));
   };
 
   const startBulkIgnore = () => {
@@ -594,8 +616,9 @@ export default function BetsManager({
     if (selectedBets.length === 0) return;
 
     setIsBulkActionRunning(true);
+    setBulkError(null);
     const timestamp = Date.now();
-    const duplicatedAt = new Date().toISOString().replace("T", " ").slice(0, 16);
+    const duplicatedAt = localMinute();
 
     const duplicatedBets = selectedBets.map((bet, betIndex) => {
       const duplicateId = `bet-${timestamp}-${betIndex}`;
@@ -611,24 +634,19 @@ export default function BetsManager({
         origin: "MANUAL",
         // Sem metadata: o duplicado não pode herdar o importKey, senão a
         // extensão confunde-o com a aposta importada original.
-        metadata: undefined
+        metadata: undefined,
+        isIgnored: false
       } as Bet;
     });
 
-    await onAddBets(duplicatedBets);
-
-    finishBulkAction();
+    if (await onAddBets(duplicatedBets)) applySelectionAction({ type: "clear" });
+    setIsBulkActionRunning(false);
   };
 
   const handleBulkDelete = async () => {
-    const selectedIds = bets.filter(bet => selectedBetIds.has(bet.id)).map(bet => bet.id);
-    if (selectedIds.length === 0) return;
-
-    setIsBulkActionRunning(true);
-    for (const id of selectedIds) {
-      await onDeleteBet(id);
-    }
-    finishBulkAction();
+    const selected = bets.filter(bet => selectedBetIds.has(bet.id));
+    if (selected.length === 0) return;
+    await runBulkAction(selected, (bet) => onDeleteBet(bet.id));
   };
 
   const startIgnore = (bet: Bet) => {
@@ -639,7 +657,7 @@ export default function BetsManager({
 
   const confirmIgnore = async () => {
     if (!ignoringId) return;
-    await onIgnoreBet(ignoringId, true, ignoreComment.trim() || null);
+    if (!(await onIgnoreBet(ignoringId, true, ignoreComment.trim() || null))) return;
     setIgnoringId(null);
     setIgnoreComment("");
   };
@@ -686,15 +704,16 @@ export default function BetsManager({
     setEditingBet(null);
     setFormType("SIMPLES");
     setFormStatus("POR_LIQUIDAR");
-    setFormBookmaker("Betano");
-    setFormCustomBookmaker("");
+    const known = AVAILABLE_BOOKMAKERS.includes(defaults.bookmaker);
+    setFormBookmaker(known ? defaults.bookmaker : "Outra");
+    setFormCustomBookmaker(known ? "" : defaults.bookmaker);
     setFormAccountId("");
-    setFormStake("10.00");
+    setFormStake(defaults.stake > 0 ? defaults.stake.toFixed(2) : "");
     setFormIsFreebet(false);
     setFormIsRiskFree(false);
-    setFormFreebetType(defaultFreebetTypeFor("Betano"));
+    setFormFreebetType(defaultFreebetTypeFor(defaults.bookmaker));
     setFormCashoutReturn("");
-    setFormDateTime(new Date().toISOString().replace("T", " ").slice(0, 16));
+    setFormDateTime(localMinute());
     setFormNotes("");
     setFormSettledReturn("");
     setFormSelections([
@@ -714,7 +733,8 @@ export default function BetsManager({
     setFormError(null);
     setEditingBet(bet);
     setFormType(bet.type);
-    setFormStatus(bet.status);
+    const money = formMoneyOf(bet);
+    setFormStatus(money.status);
     
     if (AVAILABLE_BOOKMAKERS.includes(bet.bookmaker)) {
       setFormBookmaker(bet.bookmaker);
@@ -725,18 +745,14 @@ export default function BetsManager({
     }
     
     setFormAccountId(bet.accountId ?? "");
-    setFormStake(bet.stake.toString());
-    setFormIsFreebet(bet.isFreebet);
-    setFormIsRiskFree(bet.isRiskFree ?? false);
-    setFormFreebetType(bet.freebetType ?? defaultFreebetTypeFor(bet.bookmaker));
-    setFormCashoutReturn(bet.status === "CASHOUT" ? String(bet.finalReturn ?? "") : "");
+    setFormStake(money.stake);
+    setFormIsFreebet(money.isFreebet);
+    setFormIsRiskFree(money.isRiskFree);
+    setFormFreebetType(money.freebetType);
+    setFormCashoutReturn(money.cashoutReturn);
     setFormDateTime(bet.dateTime);
     setFormNotes(bet.notes || "");
-    setFormSettledReturn(
-      bet.status === "MEIO_GANHA" || bet.status === "MEIO_PERDIDA"
-        ? safeNum(bet.finalReturn).toFixed(2)
-        : ""
-    );
+    setFormSettledReturn(money.settledReturn);
     setFormSelections(bet.selections.map(s => ({
       event: s.event,
       market: s.market,
@@ -757,13 +773,14 @@ export default function BetsManager({
     const duplicated: Bet = {
       ...bet,
       id: "bet-" + Date.now(),
-      dateTime: new Date().toISOString().replace("T", " ").slice(0, 16),
+      dateTime: localMinute(),
       notes: bet.notes ? t("bets.duplicatedPrefix", { notes: bet.notes }) : t("bets.duplicatedNote"),
       origin: "MANUAL",
       // Sem metadata: o duplicado não pode herdar o importKey da original.
-      metadata: undefined
+      metadata: undefined,
+      isIgnored: false
     };
-    onAddBet(duplicated);
+    void onAddBet(duplicated);
   };
 
   // Add Selection inside form
@@ -789,8 +806,9 @@ export default function BetsManager({
   };
 
   // Handle Form Submit
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingForm) return;
 
     // Validations
     const stakeNum = parseDecimal(formStake);
@@ -865,15 +883,8 @@ export default function BetsManager({
     // O PUT substitui a aposta inteira; comment/tags/metadata não são editáveis
     // neste formulário mas têm de ser preservados - a metadata guarda a chave
     // de deduplicação (importKey) usada pela extensão.
-    const preservedMetadata = (() => {
-      const metadata = editingBet?.metadata;
-      if (!metadata) return undefined;
-      if (formStatus === "CASHOUT" || !hasCashoutSignal(undefined, metadata)) return metadata;
-      // O utilizador corrigiu o estado de um cashout: sem limpar as marcas, o
-      // servidor (normalizeBetStatus + constraint da BD) forçava CASHOUT de volta.
-      const { isCashout, originalStatus, betclicResult, settlementStatus, ...rest } = metadata;
-      return { ...rest, isCashout: false };
-    })();
+    const preservedMetadata =
+      formStatus === "CASHOUT" ? editingBet?.metadata : withoutCashoutSignal(editingBet?.metadata);
 
     const betData: Bet = {
       id: editingBet ? editingBet.id : "bet-" + Date.now(),
@@ -891,7 +902,7 @@ export default function BetsManager({
       finalReturn,
       netProfit,
       bookmaker: finalBookmaker,
-      dateTime: formDateTime || new Date().toISOString().replace("T", " ").slice(0, 16),
+      dateTime: formDateTime || localMinute(),
       // Só aceita a conta se pertencer à casa escolhida (o utilizador pode
       // ter mudado a casa depois de escolher a conta).
       accountId: (() => {
@@ -906,10 +917,14 @@ export default function BetsManager({
       metadata: preservedMetadata
     };
 
-    if (editingBet) {
-      onUpdateBet(betData);
-    } else {
-      onAddBet(betData);
+    // O formulário só fecha depois de gravar: se falhar, o que foi escrito
+    // fica no ecrã para se tentar outra vez.
+    setIsSavingForm(true);
+    const saved = editingBet ? await onUpdateBet(betData) : await onAddBet(betData);
+    setIsSavingForm(false);
+    if (!saved) {
+      setFormError(t(editingBet ? "errors.bets.update" : "errors.bets.create"));
+      return;
     }
 
     setIsModalOpen(false);
@@ -1148,6 +1163,26 @@ export default function BetsManager({
           />
         </FiltersBar>
       </div>
+
+      {bulkError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 rounded-sm border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
+        >
+          <span className="flex items-center gap-2">
+            <AlertTriangle size={14} className="shrink-0" />
+            {bulkError}
+          </span>
+          <button
+            type="button"
+            onClick={() => setBulkError(null)}
+            aria-label={t("clv.fill.close")}
+            className="cursor-pointer rounded-sm p-1"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       <FilteredBetsSummary
         bets={summaryBets}
@@ -1583,7 +1618,7 @@ title={t("bets.ignoredTitle")}
                       <span className="text-[9px] text-rose-800 dark:text-rose-200 font-bold uppercase tracking-wider mr-1">{t("bets.deleteQ")}</span>
                       <button
                         onClick={() => {
-                          onDeleteBet(bet.id);
+                          void onDeleteBet(bet.id);
                           setDeletingId(null);
                         }}
                         className="p-1 rounded-xs bg-rose-600 hover:bg-rose-700 text-white transition-colors cursor-pointer"
@@ -2317,7 +2352,8 @@ aria-label={t("bets.form.settledReturnAria")}
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs transition-colors"
+                  disabled={isSavingForm}
+                  className="px-5 py-2.5 rounded-sm bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {editingBet ? t("bets.form.save") : t("bets.form.submit")}
                 </button>

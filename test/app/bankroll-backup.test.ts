@@ -40,11 +40,13 @@ async function runImport(file: File): Promise<Importado> {
   const resultado = await importBetsFromFile(
     file,
     [],
-    (bets) => {
+    async (bets) => {
       importedBets = bets;
+      return bets.length;
     },
-    (movements) => {
+    async (movements) => {
       importedMovements = movements;
+      return movements.length;
     },
   );
 

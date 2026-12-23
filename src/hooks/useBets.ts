@@ -11,6 +11,7 @@ import type { TFn } from "../lib/i18n";
 import {
   fetchBets,
   createBet,
+  betBatches,
   createBets,
   updateBet,
   deleteBet,
@@ -128,12 +129,18 @@ export function useBets(enabled: boolean, onSessionExpired: () => void, t: TFn, 
     }
   };
 
+  // Lote a lote: se um falhar, os anteriores já estão gravados e têm de
+  // aparecer. Devolve null na mesma, porque a importação não ficou completa.
   const importBets = async (newBets: Bet[]): Promise<Bet[] | null> => {
     setError(null);
     try {
-      const created = await createBets(newBets);
-      setBets((prev) => [...created, ...prev]);
-      return created;
+      const all: Bet[] = [];
+      for (const batch of betBatches(newBets)) {
+        const created = await createBets(batch);
+        setBets((prev) => [...created, ...prev]);
+        all.push(...created);
+      }
+      return all;
     } catch (err) {
       handleError(err);
       return null;

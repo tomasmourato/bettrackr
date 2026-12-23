@@ -63,3 +63,17 @@ function tryParse(candidate: string): any {
     }
   }
 }
+
+/**
+ * Para o que precisa de pesquisa Google (dicas do dia e avaliação de apostas).
+ *
+ * É imposto pelo plano, não por preferência: no plano gratuito a pesquisa só
+ * tem quota na família 2.5, e sem pesquisa o modelo inventaria jogos. O
+ * gemini-2.5-flash, usado até aqui, passou a 1/12/2026 a ser desviado para o
+ * gemini-3.5-flash-lite, que no plano gratuito não a tem. Reavaliar se/quando
+ * houver faturação ativa.
+ */
+export const GROUNDED_MODEL = "gemini-2.5-flash-lite";
+
+/** Para ler screenshots, que não precisa de pesquisa. Por ordem de tentativa. */
+export const VISION_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"];

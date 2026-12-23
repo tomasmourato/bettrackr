@@ -10,6 +10,7 @@ import { Camera as CameraIcon, Image as ImageIcon, Sparkles, X, PlusCircle } fro
 import { Bet, Selection, BetStatus, BetType, FreebetType } from "../../types";
 import { AVAILABLE_BOOKMAKERS, calculateBetReturnAndProfit, parseDecimal } from "../../utils";
 import { defaultFreebetTypeFor } from "../../lib/bookmakers";
+import { localMinute } from "../../lib/localTime";
 import { authFetch, parseJsonResponse } from "../../lib/authApi";
 import { matchBookmaker, matchStatus } from "../../lib/screenshotMatch";
 import { isNativeApp } from "../../lib/apiBase";
@@ -26,7 +27,8 @@ import { messageOf } from "../../lib/apiError";
 
 interface MobileImportProps {
   currency: string;
-  onAddBet: (bet: Bet) => void | Promise<void>;
+  /** Diz se a aposta ficou mesmo gravada. */
+  onAddBet: (bet: Bet) => Promise<boolean>;
 }
 
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
@@ -63,6 +65,7 @@ export default function MobileImport({ currency, onAddBet }: MobileImportProps) 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [isLoading, setIsLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [loadingStep, setLoadingStep] = useState("");
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
@@ -95,7 +98,7 @@ export default function MobileImport({ currency, onAddBet }: MobileImportProps) 
     setIsFreebet(data.isFreebet === true);
     setEditStake(data.stake ? data.stake.toString() : "10.00");
     setEditCashoutReturn(status === "CASHOUT" ? String(data.cashoutReturn ?? data.finalReturn ?? "") : "");
-    setEditDateTime(data.dateTime || new Date().toISOString().replace("T", " ").slice(0, 16));
+    setEditDateTime(data.dateTime || localMinute());
     setEditSelections(
       (data.selections || []).map((s: any) => ({
         event: s.event || "",
@@ -216,6 +219,7 @@ export default function MobileImport({ currency, onAddBet }: MobileImportProps) 
   };
 
   const handleConfirmAndSave = async () => {
+    if (saving) return;
     const stakeNum = parseDecimal(editStake);
     if (stakeNum === null || stakeNum <= 0) {
       setFormError(t("import.error.stake"));
@@ -279,7 +283,14 @@ export default function MobileImport({ currency, onAddBet }: MobileImportProps) 
       },
     };
 
-    await onAddBet(confirmedBet);
+    setSaving(true);
+    const saved = await onAddBet(confirmedBet);
+    setSaving(false);
+    // Fica no mesmo boletim, para se poder tentar outra vez.
+    if (!saved) {
+      setFormError(t("errors.bets.create"));
+      return;
+    }
     const savedSoFar = importedCount + 1;
     setImportedCount(savedSoFar);
 
@@ -396,6 +407,7 @@ export default function MobileImport({ currency, onAddBet }: MobileImportProps) 
             <Pressable
               as="button"
               onClick={() => void handleConfirmAndSave()}
+              disabled={saving}
               className="w-full py-3 rounded-xl bg-emerald-600 text-white text-sm font-semibold text-center"
             >
               {t("import.confirmSaveShort")}

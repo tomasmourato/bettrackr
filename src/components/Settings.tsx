@@ -13,7 +13,7 @@ import {
   DollarSign
 } from "lucide-react";
 import { Preferences, AuditLog, Bet, BetStatus, BookieAccount, BankrollMovement, FreebetType, Selection, BetType, ThemeMode, Language } from "../types";
-import { calculateBetReturnAndProfit, safeNum } from "../utils";
+import { calculateBetReturnAndProfit, parseDecimal, safeNum } from "../utils";
 import { calculateBankroll } from "../lib/bankroll";
 import type { BankrollMovementInput } from "../lib/bankrollApi";
 import { defaultFreebetTypeFor } from "../lib/bookmakers";
@@ -26,7 +26,7 @@ import PasswordCard from "./PasswordCard";
 import PaywallNotice from "./PaywallNotice";
 import type { BillingStatus } from "../lib/billingApi";
 import { fetchSettings, updateEnabledBookmakers, SUPPORTED_BOOKMAKERS } from "../lib/settingsApi";
-import { useI18n } from "../lib/i18n";
+import { useI18n, type TKey } from "../lib/i18n";
 import { exportBetsCSV, exportBackupJSON, importBetsFromFile } from "../lib/dataTransfer";
 import FilterDropdown from "./FilterDropdown";
 import { messageOf } from "../lib/apiError";
@@ -38,9 +38,9 @@ interface SettingsProps {
   bets: Bet[];
   currency: string;
   onUpdatePreferences: (prefs: Preferences) => void;
-  onClearData: () => void;
-  onResetDemoData: () => void;
-  onImportCSV: (bets: Bet[]) => void;
+  onClearData: () => Promise<boolean>;
+  onResetDemoData: () => Promise<boolean>;
+  onImportCSV: (bets: Bet[]) => Promise<number | null>;
   // Contas por casa (geridas ao nível do App para partilhar com filtros/extensão)
   accounts: BookieAccount[];
   accountsError: string | null;
@@ -54,7 +54,7 @@ interface SettingsProps {
   onAddMovement: (input: BankrollMovementInput) => Promise<BankrollMovement | null>;
   onEditMovement: (id: string, input: BankrollMovementInput) => Promise<BankrollMovement | null>;
   onDeleteMovement: (id: string) => Promise<boolean>;
-  onImportBankroll: (movements: BankrollMovement[]) => Promise<void>;
+  onImportBankroll: (movements: BankrollMovement[]) => Promise<number | null>;
   // Subscrição (gerida no App para ser partilhada com os ecrãs pagos)
   subscription: BillingStatus | null;
   subscriptionLoading: boolean;
@@ -159,10 +159,18 @@ export default function Settings({
     }
   };
 
+  /** Espera pela ação e diz o que aconteceu mesmo. */
+  const announce = async (action: Promise<boolean>, success: TKey, failure: TKey) => {
+    const ok = await action;
+    const setMessage = ok ? setSuccessMsg : setErrorMsg;
+    setMessage(t(ok ? success : failure));
+    setTimeout(() => setMessage(null), 5000);
+  };
+
   const handleSavePreferences = (e: React.FormEvent) => {
     e.preventDefault();
-    const stakeNum = parseFloat(localStake);
-    if (isNaN(stakeNum) || stakeNum < 0) {
+    const stakeNum = parseDecimal(localStake);
+    if (stakeNum === null || stakeNum < 0) {
       setErrorMsg(t("settings.errors.invalidStake"));
       setTimeout(() => setErrorMsg(null), 4000);
       return;
@@ -199,11 +207,11 @@ export default function Settings({
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Sem isto, escolher o mesmo ficheiro outra vez não fazia nada.
+    e.target.value = "";
     if (!file) return;
 
-    importBetsFromFile(file, accounts, onImportCSV, (movements) => {
-      void onImportBankroll(movements);
-    })
+    importBetsFromFile(file, accounts, onImportCSV, onImportBankroll)
       .then((result) => {
         setSuccessMsg(t(result.key, result.vars));
         setTimeout(() => setSuccessMsg(null), 4000);
@@ -463,10 +471,8 @@ export default function Settings({
                     <span className="text-[11px] text-rose-800 dark:text-rose-200 font-medium">{t("settings.clear.sure")}</span>
                     <button
                       onClick={() => {
-                        onClearData();
                         setShowConfirmClear(false);
-                        setSuccessMsg(t("settings.clear.done"));
-                        setTimeout(() => setSuccessMsg(null), 4000);
+                        void announce(onClearData(), "settings.clear.done", "errors.bets.deleteAll");
                       }}
                       className="px-2.5 py-1 text-[10px] bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-sm cursor-pointer transition-colors"
                     >
@@ -493,10 +499,8 @@ export default function Settings({
                     <span className="text-[11px] text-zinc-700 dark:text-zinc-200 font-medium">{t("settings.demo.sure")}</span>
                     <button
                       onClick={() => {
-                        onResetDemoData();
                         setShowConfirmReset(false);
-                        setSuccessMsg(t("settings.demo.done"));
-                        setTimeout(() => setSuccessMsg(null), 4000);
+                        void announce(onResetDemoData(), "settings.demo.done", "errors.bets.import");
                       }}
                       className="px-2.5 py-1 text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-sm cursor-pointer transition-colors"
                     >

@@ -11,6 +11,7 @@ import {
   pendingLegsFrom,
   readyToWrite,
   toEpoch,
+  watchedLegsFrom,
 } from "../../extension/src/closing-odds.js";
 
 // A extensão apanha a linha de fecho sozinha. Estes testes fixam as regras que
@@ -94,6 +95,21 @@ describe("pendingLegsFrom", () => {
       selections: [leg(), leg({ startsAt: iso(NOW + minutes(25)) })],
     });
     expect(pendingLegsFrom([multipla], NOW)).toHaveLength(2);
+  });
+});
+
+describe("watchedLegsFrom", () => {
+  const em = (m) => bet({ selections: [leg({ startsAt: iso(NOW + minutes(m)) })] });
+
+  test("um jogo a 3 horas e vigiado e marca o alarme para a abertura da janela", () => {
+    // O bug: o alarme saia da lista do que se pode ler ja, e um jogo a mais de
+    // 30 minutos nunca chegava a ter alarme.
+    expect(pendingLegsFrom([em(180)], NOW)).toHaveLength(0);
+    expect(nextWakeUp(watchedLegsFrom([em(180)], NOW), NOW)).toBe(NOW + minutes(150));
+  });
+
+  test("passado o corte ja nao se vigia", () => {
+    expect(watchedLegsFrom([em(5)], NOW)).toHaveLength(0);
   });
 });
 

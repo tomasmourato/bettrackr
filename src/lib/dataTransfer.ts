@@ -70,7 +70,7 @@ export function buildBetsCSV(bets: Bet[], accounts: BookieAccount[]): string {
   // (sem NET_PROFIT) continuam a importar.
   // CLOSING_ODDS fica vazia enquanto ninguém registar a odd de fecho: no CSV
   // "" e "ainda não sei" são a mesma coisa, e é assim que o import a lê.
-  let csvContent = "DATE;TIME;GAME;BET;STAKE;ODDS;CLOSING_ODDS;STATUS;RETURN;NET_PROFIT;SPORT;BOOKIE;BETTYPE;FREEBET;FREEBET_TYPE;RISK_FREE;ACCOUNT;COMMENT;TAGS\n";
+  let csvContent = "DATE;TIME;GAME;BET;STAKE;ODDS;CLOSING_ODDS;STATUS;RETURN;NET_PROFIT;SPORT;BOOKIE;BETTYPE;FREEBET;FREEBET_TYPE;RISK_FREE;ACCOUNT;COMMENT;TAGS;IGNORED\n";
 
   bets.forEach((b) => {
     let dateVal = "";
@@ -97,8 +97,8 @@ export function buildBetsCSV(bets: Bet[], accounts: BookieAccount[]): string {
     if (b.status === "GANHA") statusVal = "WON";
     else if (b.status === "PERDIDA") statusVal = "LOST";
     else if (b.status === "ANULADA") statusVal = "VOID";
-    else if (b.status === "MEIO_GANHA") statusVal = "WON";
-    else if (b.status === "MEIO_PERDIDA") statusVal = "LOST";
+    else if (b.status === "MEIO_GANHA") statusVal = "HALF_WON";
+    else if (b.status === "MEIO_PERDIDA") statusVal = "HALF_LOST";
     else if (b.status === "CASHOUT") statusVal = "CASHOUT";
     else if (b.status === "POR_LIQUIDAR") statusVal = "POR_LIQUIDAR";
 
@@ -139,7 +139,7 @@ export function buildBetsCSV(bets: Bet[], accounts: BookieAccount[]): string {
     const riskFreeVal = b.isRiskFree ? "SIM" : "NAO";
     const accountVal = b.accountId ? (accountLabelById.get(b.accountId) || "") : "";
 
-    csvContent += `${dateVal};${timeVal};${escapeField(gameVal)};${escapeField(betVal)};${stakeVal};${oddsVal};${closingOddsVal};${statusVal};${returnVal};${netProfitVal};${sportVal};${bookieVal};${betTypeVal};${freebetVal};${freebetTypeVal};${riskFreeVal};${escapeField(accountVal)};${escapeField(commentVal)};${escapeField(tagsVal)}\n`;
+    csvContent += `${dateVal};${timeVal};${escapeField(gameVal)};${escapeField(betVal)};${stakeVal};${oddsVal};${closingOddsVal};${statusVal};${returnVal};${netProfitVal};${sportVal};${bookieVal};${betTypeVal};${freebetVal};${freebetTypeVal};${riskFreeVal};${escapeField(accountVal)};${escapeField(commentVal)};${escapeField(tagsVal)};${b.isIgnored ? "SIM" : "NAO"}\n`;
   });
 
   return csvContent;
@@ -221,30 +221,57 @@ export async function exportBackupJSON(
   );
 }
 
-/** Parser de linha CSV com suporte a aspas duplas. */
-function parseCSVRow(rowText: string): string[] {
-  const result: string[] = [];
+/**
+ * Lê o CSV inteiro, e não linha a linha: uma nota pode ter quebras de linha, e
+ * dentro de aspas elas são texto. As aspas só abrem no início do campo e uma
+ * aspa a dobrar lá dentro é uma aspa. Devolve null se ficarem abertas até ao
+ * fim do ficheiro.
+ */
+function readCSV(text: string): string[][] | null {
+  const rows: string[][] = [];
+  let row: string[] = [];
   let current = "";
   let inQuotes = false;
-  for (let i = 0; i < rowText.length; i++) {
-    const char = rowText[i];
-    if (char === '"') {
-      inQuotes = !inQuotes;
-    } else if (char === ";" && !inQuotes) {
-      result.push(current.trim());
+
+  const endField = () => {
+    row.push(current.trim());
+    current = "";
+  };
+  const endRow = () => {
+    endField();
+    if (row.some((value) => value !== "")) rows.push(row);
+    row = [];
+  };
+
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (inQuotes) {
+      if (char !== '"') current += char;
+      else if (text[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else inQuotes = false;
+    } else if (char === '"' && current.trim() === "") {
       current = "";
+      inQuotes = true;
+    } else if (char === ";") {
+      endField();
+    } else if (char === "\n") {
+      endRow();
     } else {
       current += char;
     }
   }
-  result.push(current.trim());
-  return result.map((val) => {
-    let cleaned = val;
-    if (cleaned.startsWith('"') && cleaned.endsWith('"')) {
-      cleaned = cleaned.substring(1, cleaned.length - 1);
-    }
-    return cleaned.replace(/""/g, '"');
-  });
+  endRow();
+  return inQuotes ? null : rows;
+}
+
+/** Uma aspa perdida num ficheiro editado à mão estraga a linha dela, não o resto. */
+function parseCSV(text: string): string[][] {
+  return (
+    readCSV(text) ??
+    text.split(/\r?\n/).flatMap((line) => readCSV(line) ?? readCSV(line.replace(/"/g, "")) ?? [])
+  );
 }
 
 /**
@@ -264,6 +291,9 @@ export interface ImportResult {
  * entrega-as a `onImport`. Resolve com a chave da mensagem de sucesso;
  * rejeita com um LocalizedError.
  *
+ * Os dois callbacks devolvem quantos entraram, ou null se algum falhou: a
+ * mensagem de sucesso só sai depois de o servidor responder.
+ *
  * `onImportBankroll` recebe os movimentos da banca quando o ficheiro é um
  * backup que os traz (versão "1.1" para cima). Um CSV nunca os tem, e um
  * backup antigo também não - nesses casos não é chamado.
@@ -271,12 +301,18 @@ export interface ImportResult {
 export function importBetsFromFile(
   file: File,
   accounts: BookieAccount[],
-  onImport: (bets: Bet[]) => void,
-  onImportBankroll?: (movements: BankrollMovement[]) => void,
+  onImport: (bets: Bet[]) => Promise<number | null>,
+  onImportBankroll?: (movements: BankrollMovement[]) => Promise<number | null>,
 ): Promise<ImportResult> {
+  const saved = async (importing: Promise<number | null>): Promise<number> => {
+    const count = await importing;
+    if (count === null) throw new LocalizedError("errors.transfer.incomplete");
+    return count;
+  };
+
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       try {
         const text = event.target?.result as string;
 
@@ -296,21 +332,21 @@ export function importBetsFromFile(
             });
 
           if (Array.isArray(parsed.bets)) {
-            onImport(sanitizeAccounts(parsed.bets));
+            // Um backup pode ter só a banca.
+            const bets = sanitizeAccounts(parsed.bets);
+            const count = bets.length > 0 ? await saved(onImport(bets)) : 0;
 
             // A banca só existe nos backups a partir da versão "1.1"; sem ela
             // o restauro é o de sempre, só com as apostas.
             const movements = sanitizeBankrollMovements(parsed.bankrollMovements);
-            if (movements.length > 0 && onImportBankroll) {
-              onImportBankroll(movements);
-              resolve({ key: "transfer.backupWithBankroll", vars: { n: movements.length } });
-              return;
-            }
+            const restored =
+              movements.length > 0 && onImportBankroll ? await saved(onImportBankroll(movements)) : 0;
 
-            resolve({ key: "transfer.backupImported" });
+            if (restored > 0) resolve({ key: "transfer.backupWithBankroll", vars: { n: restored } });
+            else resolve({ key: count > 0 ? "transfer.backupImported" : "transfer.nothingNew" });
           } else if (Array.isArray(parsed)) {
-            onImport(sanitizeAccounts(parsed));
-            resolve({ key: "transfer.betsImported" });
+            const count = await saved(onImport(sanitizeAccounts(parsed)));
+            resolve({ key: count > 0 ? "transfer.betsImported" : "transfer.nothingNew" });
           } else {
             throw new LocalizedError("errors.transfer.format");
           }
@@ -319,10 +355,10 @@ export function importBetsFromFile(
 
         // CSV
         const cleanedText = text.replace(/^﻿/, "");
-        const lines = cleanedText.split(/\r?\n/).filter((line) => line.trim() !== "");
-        if (lines.length === 0) throw new LocalizedError("errors.transfer.emptyCsv");
+        const rows = parseCSV(cleanedText);
+        if (rows.length === 0) throw new LocalizedError("errors.transfer.emptyCsv");
 
-        const headerRow = parseCSVRow(lines[0]);
+        const headerRow = rows[0];
         const idx = (name: string) => headerRow.findIndex((h) => h.toUpperCase() === name);
         const dateIdx = idx("DATE");
         const timeIdx = idx("TIME");
@@ -346,6 +382,7 @@ export function importBetsFromFile(
         const accountIdx = idx("ACCOUNT");
         const commentIdx = idx("COMMENT");
         const tagsIdx = idx("TAGS");
+        const ignoredIdx = idx("IGNORED");
 
         const parseBool = (v: string) => ["SIM", "YES", "TRUE", "1"].includes(String(v || "").trim().toUpperCase());
 
@@ -354,8 +391,8 @@ export function importBetsFromFile(
         }
 
         const parsedBets: Bet[] = [];
-        for (let i = 1; i < lines.length; i++) {
-          const row = parseCSVRow(lines[i]);
+        for (let i = 1; i < rows.length; i++) {
+          const row = rows[i];
           if (row.length < 4) continue;
 
           const dateVal = dateIdx !== -1 && row[dateIdx] ? row[dateIdx] : "";
@@ -520,12 +557,17 @@ export function importBetsFromFile(
             origin: "CSV",
             comment: commentVal || undefined,
             tags: tagsVal || undefined,
+            isIgnored: ignoredIdx !== -1 && parseBool(row[ignoredIdx] || ""),
           });
         }
 
         if (parsedBets.length === 0) throw new LocalizedError("errors.transfer.noRows");
-        onImport(parsedBets);
-        resolve({ key: "transfer.betsImportedCount", vars: { n: parsedBets.length } });
+        const count = await saved(onImport(parsedBets));
+        resolve(
+          count > 0
+            ? { key: "transfer.betsImportedCount", vars: { n: count } }
+            : { key: "transfer.nothingNew" },
+        );
       } catch (err: unknown) {
         // Um erro nosso já traz a chave certa; o que vier de fora (JSON.parse,
         // FileReader) cai na frase genérica de leitura.

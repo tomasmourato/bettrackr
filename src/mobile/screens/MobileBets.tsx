@@ -26,7 +26,9 @@ import {
 import { Bet, BookieAccount, BetStatus } from "../../types";
 import { AVAILABLE_BOOKMAKERS, safeNum, calculateBetReturnAndProfit, selectBetsForFinancialSummary } from "../../utils";
 import FilteredBetsSummary from "../../components/FilteredBetsSummary";
-import { useBetForm } from "../../hooks/useBetForm";
+import { useBetForm, type BetFormDefaults } from "../../hooks/useBetForm";
+import { withoutCashoutSignal } from "../../lib/betStatus";
+import { localMinute } from "../../lib/localTime";
 import { betClv, needsClosingOdd, originalOddOf } from "../../lib/clv";
 import { ClvLockInline, ClvLockPanel } from "../../components/ClvLock";
 import { useI18n, type TFn, type TKey } from "../../lib/i18n";
@@ -58,12 +60,15 @@ interface MobileBetsProps {
   bets: Bet[];
   currency: string;
   accounts?: BookieAccount[];
-  onAddBet: (bet: Bet) => void | Promise<void>;
-  onAddBets: (bets: Bet[]) => void | Promise<void>;
-  onUpdateBet: (bet: Bet) => void | Promise<void>;
+  /** Casa e stake com que uma aposta nova começa (Definições). */
+  defaults: BetFormDefaults;
+  // Todas dizem se a ação ficou mesmo feita.
+  onAddBet: (bet: Bet) => Promise<boolean>;
+  onAddBets: (bets: Bet[]) => Promise<boolean>;
+  onUpdateBet: (bet: Bet) => Promise<boolean>;
   /** Ignorar exclui a aposta das estatísticas; repor traz-la de volta. */
-  onIgnoreBet: (id: string, ignored: boolean, comment?: string | null) => void | Promise<void>;
-  onDeleteBet: (id: string) => void | Promise<void>;
+  onIgnoreBet: (id: string, ignored: boolean, comment?: string | null) => Promise<boolean>;
+  onDeleteBet: (id: string) => Promise<boolean>;
   // O CLV é funcionalidade paga. A false, o chip do cartão dá lugar a um
   // cadeado e some o filtro e a ordenação por CLV - o servidor não devolve a
   // odd de fecho a estas contas, por isso ordenar por ela daria sempre o mesmo.
@@ -180,6 +185,7 @@ export default function MobileBets({
   bets,
   currency,
   accounts = [],
+  defaults,
   onAddBet,
   onAddBets,
   onUpdateBet,
@@ -249,6 +255,7 @@ export default function MobileBets({
   const selectedIds = selectionState.selectedIds;
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [bulkRunning, setBulkRunning] = useState(false);
+  const [savingForm, setSavingForm] = useState(false);
   const longPressControllerRef = useRef<ReturnType<typeof createLongPressController> | null>(null);
   const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
   if (longPressControllerRef.current === null) {
@@ -266,7 +273,7 @@ export default function MobileBets({
   const [bulkIgnoreOpen, setBulkIgnoreOpen] = useState(false);
   const [bulkIgnoreComment, setBulkIgnoreComment] = useState("");
 
-  const form = useBetForm(accounts);
+  const form = useBetForm(accounts, defaults);
 
   const sportOptions = useMemo(() => listSports(bets), [bets]);
   const anyWithoutSport = useMemo(() => hasBetsWithoutSport(bets), [bets]);
@@ -388,32 +395,42 @@ export default function MobileBets({
     setFormOpen(true);
   };
 
+  /** Anuncia o que aconteceu mesmo, e devolve-o. */
+  const report = (ok: boolean, success: TKey, failure: TKey): boolean => {
+    toast.show(t(ok ? success : failure), ok ? "success" : "error");
+    return ok;
+  };
+
   const handleSubmit = async () => {
+    if (savingForm) return;
     const bet = form.buildBet();
     if (!bet) return;
-    if (form.editingBet) {
-      await onUpdateBet(bet);
-      toast.show(t("bets.toast.updated"), "success");
-    } else {
-      await onAddBet(bet);
-      toast.show(t("bets.toast.added"), "success");
+    const editing = form.editingBet !== null;
+    setSavingForm(true);
+    const saved = editing ? await onUpdateBet(bet) : await onAddBet(bet);
+    setSavingForm(false);
+    // Se falhar, o formulário fica aberto com o que foi escrito.
+    if (!saved) {
+      form.setError(t(editing ? "errors.bets.update" : "errors.bets.create"));
+      return;
     }
+    toast.show(t(editing ? "bets.toast.updated" : "bets.toast.added"), "success");
     setFormOpen(false);
     form.reset();
   };
 
-  const handleDuplicate = (bet: Bet) => {
+  const handleDuplicate = async (bet: Bet) => {
     setDetailBet(null);
     const duplicated: Bet = {
       ...bet,
       id: "bet-" + Date.now(),
-      dateTime: new Date().toISOString().replace("T", " ").slice(0, 16),
+      dateTime: localMinute(),
       notes: bet.notes ? t("bets.duplicatedPrefix", { notes: bet.notes }) : t("bets.duplicatedNote"),
       origin: "MANUAL",
       metadata: undefined,
+      isIgnored: false,
     };
-    void onAddBet(duplicated);
-    toast.show(t("bets.toast.duplicated"), "success");
+    report(await onAddBet(duplicated), "bets.toast.duplicated", "errors.bets.create");
   };
 
   const startIgnore = (bet: Bet) => {
@@ -424,24 +441,22 @@ export default function MobileBets({
 
   const confirmIgnore = async () => {
     if (!ignoringBet) return;
-    await onIgnoreBet(ignoringBet.id, true, ignoreComment.trim() || null);
+    const ok = await onIgnoreBet(ignoringBet.id, true, ignoreComment.trim() || null);
+    if (!report(ok, "bets.toast.ignored", "errors.bets.ignore")) return;
     setIgnoringBet(null);
     setIgnoreComment("");
-    toast.show(t("bets.toast.ignored"), "success");
   };
 
   const handleUnignore = async (bet: Bet) => {
     setDetailBet(null);
-    await onIgnoreBet(bet.id, false);
-    toast.show(t("bets.toast.restored"), "success");
+    report(await onIgnoreBet(bet.id, false), "bets.toast.restored", "errors.bets.update");
   };
 
   const confirmDelete = async () => {
     if (!deletingBet) return;
-    await onDeleteBet(deletingBet.id);
+    const ok = await onDeleteBet(deletingBet.id);
     setDeletingBet(null);
-    setDetailBet(null);
-    toast.show(t("bets.toast.deleted"), "success");
+    if (report(ok, "bets.toast.deleted", "errors.bets.delete")) setDetailBet(null);
   };
 
   // Seleção em massa.
@@ -520,6 +535,23 @@ export default function MobileBets({
     setBulkRunning(false);
   };
 
+  // Corre a ação aposta a aposta. As que falharem ficam selecionadas, para se
+  // poder tentar outra vez só com elas.
+  const runBulk = async (targets: Bet[], success: TKey, action: (bet: Bet) => Promise<boolean>) => {
+    setBulkRunning(true);
+    const failed: string[] = [];
+    for (const bet of targets) {
+      if (!(await action(bet))) failed.push(bet.id);
+    }
+    applySelectionAction({ type: "select-only", betIds: failed });
+    setBulkRunning(false);
+    if (failed.length === 0) toast.show(t(success, { n: targets.length }), "success");
+    else {
+      const done = targets.length - failed.length;
+      toast.show(t("bets.toast.bulkPartial", { done, total: targets.length }), "error");
+    }
+  };
+
   // Apostas atualmente selecionadas (ordem da lista visível é irrelevante aqui).
   const selectedBets = () => bets.filter((b) => selectedIds.has(b.id));
 
@@ -543,9 +575,7 @@ export default function MobileBets({
       return;
     }
 
-    setBulkRunning(true);
-    let count = 0;
-    for (const bet of selected) {
+    await runBulk(selected, "bets.toast.bulkUpdated", async (bet) => {
       const next: Bet = { ...bet, selections: bet.selections.map((s) => ({ ...s })) };
 
       if (changesBookmaker) {
@@ -576,6 +606,7 @@ export default function MobileBets({
       }
       if (changesStatus) {
         next.status = beStatus as BetStatus;
+        next.metadata = withoutCashoutSignal(next.metadata);
       }
       if (changesNote) {
         next.notes = next.notes ? `${next.notes}\n${noteToAppend}` : noteToAppend;
@@ -596,13 +627,9 @@ export default function MobileBets({
         next.netProfit = calc.netProfit;
       }
 
-      await onUpdateBet(next);
-      count++;
-    }
-
+      return onUpdateBet(next);
+    });
     setBulkEditOpen(false);
-    finishBulk();
-    toast.show(t("bets.toast.bulkUpdated", { n: count }), "success");
   };
 
   // Ignorar/repor em massa. Se TODAS as selecionadas já estão ignoradas, o
@@ -613,17 +640,11 @@ export default function MobileBets({
       finishBulk();
       return;
     }
-    setBulkRunning(true);
-    for (const b of targets) {
-      await onIgnoreBet(b.id, ignored, ignored ? comment : undefined);
-    }
+    await runBulk(targets, ignored ? "bets.toast.bulkIgnored" : "bets.toast.bulkRestored", (bet) =>
+      onIgnoreBet(bet.id, ignored, ignored ? comment : undefined),
+    );
     setBulkIgnoreOpen(false);
     setBulkIgnoreComment("");
-    finishBulk();
-    toast.show(
-      t(ignored ? "bets.toast.bulkIgnored" : "bets.toast.bulkRestored", { n: targets.length }),
-      "success",
-    );
   };
 
   const startBulkIgnore = () => {
@@ -642,7 +663,7 @@ export default function MobileBets({
     if (selected.length === 0) return;
     setBulkRunning(true);
     const timestamp = Date.now();
-    const duplicatedAt = new Date().toISOString().replace("T", " ").slice(0, 16);
+    const duplicatedAt = localMinute();
     const duplicated = selected.map((bet, i) => {
       const duplicateId = `bet-${timestamp}-${i}`;
       return {
@@ -653,22 +674,22 @@ export default function MobileBets({
         notes: bet.notes ? t("bets.duplicatedPrefix", { notes: bet.notes }) : t("bets.duplicatedNote"),
         origin: "MANUAL",
         metadata: undefined,
+        isIgnored: false,
       } as Bet;
     });
-    await onAddBets(duplicated);
-    finishBulk();
-    toast.show(t("bets.toast.bulkDuplicated", { n: duplicated.length }), "success");
+    if (await onAddBets(duplicated)) {
+      finishBulk();
+      toast.show(t("bets.toast.bulkDuplicated", { n: duplicated.length }), "success");
+    } else {
+      setBulkRunning(false);
+      toast.show(t("errors.bets.create"), "error");
+    }
   };
 
   const bulkDelete = async () => {
-    const ids = bets.filter((b) => selectedIds.has(b.id)).map((b) => b.id);
-    if (ids.length === 0) return;
-    setBulkRunning(true);
-    for (const id of ids) {
-      await onDeleteBet(id);
-    }
-    finishBulk();
-    toast.show(t("bets.toast.bulkDeleted", { n: ids.length }), "success");
+    const selected = selectedBets();
+    if (selected.length === 0) return;
+    await runBulk(selected, "bets.toast.bulkDeleted", (bet) => onDeleteBet(bet.id));
   };
 
   // ------------------------------------------------------------- render
@@ -1439,6 +1460,7 @@ title={form.editingBet ? t("bets.editTitle") : t("bets.new")}
             <Pressable
               as="button"
               onClick={handleSubmit}
+              disabled={savingForm}
               className="w-full py-3 rounded-xl bg-emerald-600 text-white text-sm font-semibold text-center"
             >
               {form.editingBet ? t("bets.form.save") : t("bets.new")}

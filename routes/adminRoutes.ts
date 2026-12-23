@@ -12,7 +12,7 @@ import { authenticateToken } from "../middleware/authMiddleware.js";
 import { requireAdmin, requireFounder, AccessRequest } from "../middleware/accessMiddleware.js";
 import { BET_SELECT_COLUMNS } from "../db/betColumns.js";
 import { accessFromRow, ENTITLED_SQL, PLAN, SUBSCRIPTION_COLUMNS } from "../lib/entitlements.js";
-import { cancelStripeSubscription, isStripeConfigured, stopBillingFor } from "./billingRoutes.js";
+import { cancelStripeSubscription, isFinishedStatus, isStripeConfigured, stopBillingFor } from "./billingRoutes.js";
 
 const router = Router();
 router.use(authenticateToken);
@@ -371,12 +371,19 @@ router.put("/users/:id/subscription", async (req: AccessRequest, res) => {
     }
 
     const existing = await pool.query(
-      "SELECT source, stripe_subscription_id FROM subscriptions WHERE user_id = $1",
+      "SELECT source, status, stripe_subscription_id FROM subscriptions WHERE user_id = $1",
       [targetId],
     );
     // Escrever por cima de uma subscrição do Stripe punha a base de dados a
     // dizer uma coisa e o Stripe outra - e o próximo webhook desfazia a oferta.
-    if (existing.rows[0]?.source === "stripe" && existing.rows[0]?.stripe_subscription_id) {
+    // Só enquanto ela existir: uma que já acabou não volta a mudar de estado, e
+    // prender aqui deixava quem já foi cliente sem poder receber uma oferta.
+    const previous = existing.rows[0];
+    if (
+      previous?.source === "stripe" &&
+      previous.stripe_subscription_id &&
+      !isFinishedStatus(previous.status)
+    ) {
       res.status(409).json({
         error: "Esta conta tem uma subscrição do Stripe. Cancela-a no Stripe antes de conceder acesso manual.",
       });

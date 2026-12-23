@@ -54,11 +54,11 @@ export function toEpoch(value) {
 }
 
 /**
- * As pernas que ainda vale a pena vigiar: aposta por liquidar, jogo ainda por
- * começar e dentro da janela. Uma perna que já tenha odd de fecho está feita.
+ * As pernas que ainda vale a pena vigiar: aposta por liquidar e jogo antes do
+ * corte, por longe que esteja. É por esta lista que se marca o alarme. Uma
+ * perna que já tenha odd de fecho está feita.
  */
-export function pendingLegsFrom(bets, now = Date.now()) {
-  const horizon = now + CAPTURE_WINDOW_MIN * 60 * 1000;
+export function watchedLegsFrom(bets, now = Date.now()) {
   const legs = [];
 
   for (const bet of bets || []) {
@@ -72,10 +72,9 @@ export function pendingLegsFrom(bets, now = Date.now()) {
       if (selection.closingOdd) return; // já está
       const startsAt = toEpoch(selection.startsAt);
       if (startsAt === null) return; // sem apito não se sabe quando ler
-      // Fora da janela nao ha nada a fazer: antes dos 30 e cedo, depois dos
-      // 5 o preco ja esta a desabar e nao serve de linha de fecho.
+      // Depois dos 5 minutos o preco ja esta a desabar e nao serve de linha
+      // de fecho.
       if (startsAt - now <= CAPTURE_CUTOFF_MIN * 60 * 1000) return;
-      if (startsAt > horizon) return;
 
       legs.push({
         importKey,
@@ -93,6 +92,12 @@ export function pendingLegsFrom(bets, now = Date.now()) {
   }
 
   return legs;
+}
+
+/** Das vigiadas, as que se podem ler JA: antes dos 30 minutos e cedo. */
+export function pendingLegsFrom(bets, now = Date.now()) {
+  const horizon = now + CAPTURE_WINDOW_MIN * 60 * 1000;
+  return watchedLegsFrom(bets, now).filter((leg) => leg.startsAt <= horizon);
 }
 
 /** Rota SSR atual da página de jogo da Betclic. */

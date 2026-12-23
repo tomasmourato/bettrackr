@@ -11,24 +11,26 @@
 
 import { useMemo, useState } from "react";
 import { Bet, BookieAccount, Selection, BetStatus, BetType, FreebetType } from "../types";
-import { calculateBetReturnAndProfit, AVAILABLE_BOOKMAKERS, parseDecimal, safeNum } from "../utils";
+import { calculateBetReturnAndProfit, AVAILABLE_BOOKMAKERS, parseDecimal } from "../utils";
 import { combineClosingOdds } from "../lib/clv";
-import {
-  combineFormOdds,
-  mergeSelection,
-  type FormSelectionRow,
-} from "../lib/betFormSelections";
+import { mergeSelection, type FormSelectionRow } from "../lib/betFormSelections";
+import { formMoneyOf, formOdd, untouchedReturns } from "../lib/betFormMoney";
+import { localMinute } from "../lib/localTime";
 import { defaultFreebetTypeFor } from "../lib/bookmakers";
-import { hasCashoutSignal } from "../lib/betStatus";
+import { withoutCashoutSignal } from "../lib/betStatus";
 import { useI18n } from "../lib/i18n";
 
 // A linha do formulário vive em src/lib/betFormSelections.ts, ao lado da regra
 // que a funde com a perna gravada. O desktop usa a mesma.
 export type FormSelection = FormSelectionRow;
 
-const nowLocal = () => new Date().toISOString().replace("T", " ").slice(0, 16);
+/** Casa e stake com que uma aposta nova começa (Definições). */
+export interface BetFormDefaults {
+  bookmaker: string;
+  stake: number;
+}
 
-export function useBetForm(accounts: BookieAccount[]) {
+export function useBetForm(accounts: BookieAccount[], defaults: BetFormDefaults) {
   const { t } = useI18n();
   const [editingBet, setEditingBet] = useState<Bet | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,13 +69,20 @@ export function useBetForm(accounts: BookieAccount[]) {
 
   // Odd combinada (produto das odds das pernas que contam).
   const calculatedOdd = useMemo(
-    () => combineFormOdds(selections, parseDecimal),
-    [selections],
+    () => formOdd(selections, editingBet),
+    [selections, editingBet],
   );
 
   // Pré-visualização em tempo real do retorno/lucro (inclui cashout, tipo de
   // freebet e o retorno liquidado manual de meio-ganha/meio-perdida).
   const potentialWinnings = useMemo(() => {
+    const untouched = untouchedReturns(
+      editingBet,
+      { status, stake, isFreebet, freebetType, isRiskFree, cashoutReturn, settledReturn },
+      calculatedOdd,
+    );
+    if (untouched) return untouched;
+
     const stakeNum = parseDecimal(stake) ?? 0;
     const calcs = calculateBetReturnAndProfit(
       stakeNum,
@@ -98,21 +107,22 @@ export function useBetForm(accounts: BookieAccount[]) {
     }
 
     return calcs;
-  }, [stake, calculatedOdd, status, isFreebet, isRiskFree, settledReturn, cashoutReturn, freebetType]);
+  }, [editingBet, stake, calculatedOdd, status, isFreebet, isRiskFree, settledReturn, cashoutReturn, freebetType]);
 
   const reset = () => {
     setEditingBet(null);
     setType("SIMPLES");
     setStatus("POR_LIQUIDAR");
-    setBookmaker("Betano");
-    setCustomBookmaker("");
+    const known = AVAILABLE_BOOKMAKERS.includes(defaults.bookmaker);
+    setBookmaker(known ? defaults.bookmaker : "Outra");
+    setCustomBookmaker(known ? "" : defaults.bookmaker);
     setAccountId("");
-    setStake("10.00");
+    setStake(defaults.stake > 0 ? defaults.stake.toFixed(2) : "");
     setIsFreebet(false);
     setIsRiskFree(false);
-    setFreebetType(defaultFreebetTypeFor("Betano"));
+    setFreebetType(defaultFreebetTypeFor(defaults.bookmaker));
     setCashoutReturn("");
-    setDateTime(nowLocal());
+    setDateTime(localMinute());
     setNotes("");
     setSettledReturn("");
     setSelections([
@@ -131,7 +141,8 @@ export function useBetForm(accounts: BookieAccount[]) {
     setError(null);
     setEditingBet(bet);
     setType(bet.type);
-    setStatus(bet.status);
+    const money = formMoneyOf(bet);
+    setStatus(money.status);
 
     if (AVAILABLE_BOOKMAKERS.includes(bet.bookmaker)) {
       setBookmaker(bet.bookmaker);
@@ -142,18 +153,14 @@ export function useBetForm(accounts: BookieAccount[]) {
     }
 
     setAccountId(bet.accountId ?? "");
-    setStake(bet.stake.toString());
-    setIsFreebet(bet.isFreebet);
-    setIsRiskFree(bet.isRiskFree ?? false);
-    setFreebetType(bet.freebetType ?? defaultFreebetTypeFor(bet.bookmaker));
-    setCashoutReturn(bet.status === "CASHOUT" ? String(bet.finalReturn ?? "") : "");
+    setStake(money.stake);
+    setIsFreebet(money.isFreebet);
+    setIsRiskFree(money.isRiskFree);
+    setFreebetType(money.freebetType);
+    setCashoutReturn(money.cashoutReturn);
     setDateTime(bet.dateTime);
     setNotes(bet.notes || "");
-    setSettledReturn(
-      bet.status === "MEIO_GANHA" || bet.status === "MEIO_PERDIDA"
-        ? safeNum(bet.finalReturn).toFixed(2)
-        : "",
-    );
+    setSettledReturn(money.settledReturn);
     setSelections(
       bet.selections.map((s) => ({
         event: s.event,
@@ -268,13 +275,8 @@ export function useBetForm(accounts: BookieAccount[]) {
 
     const { potentialReturn, finalReturn, netProfit } = potentialWinnings;
 
-    const preservedMetadata = (() => {
-      const metadata = editingBet?.metadata;
-      if (!metadata) return undefined;
-      if (status === "CASHOUT" || !hasCashoutSignal(undefined, metadata)) return metadata;
-      const { isCashout, originalStatus, betclicResult, settlementStatus, ...rest } = metadata;
-      return { ...rest, isCashout: false };
-    })();
+    const preservedMetadata =
+      status === "CASHOUT" ? editingBet?.metadata : withoutCashoutSignal(editingBet?.metadata);
 
     return {
       id: editingBet ? editingBet.id : "bet-" + Date.now(),
@@ -292,7 +294,7 @@ export function useBetForm(accounts: BookieAccount[]) {
       finalReturn,
       netProfit,
       bookmaker: finalBookmaker,
-      dateTime: dateTime || nowLocal(),
+      dateTime: dateTime || localMinute(),
       accountId: (() => {
         if (!accountId) return undefined;
         const account = accounts.find((a) => a.id === accountId);

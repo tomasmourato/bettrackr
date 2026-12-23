@@ -18,7 +18,7 @@ interface ClosingOddsSheetProps {
   open: boolean;
   bets: Bet[];
   onClose: () => void;
-  onSetClosingOdd: (id: string, input: ClosingOddInput) => Promise<void>;
+  onSetClosingOdd: (id: string, input: ClosingOddInput) => Promise<boolean>;
 }
 
 const inputClasses =
@@ -56,6 +56,7 @@ export default function ClosingOddsSheet({
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<Record<string, number>>({});
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
 
   const commit = async (bet: Bet, index: number) => {
     const key = legKey(bet.id, index);
@@ -63,11 +64,17 @@ export default function ClosingOddsSheet({
     if (parsed === null || parsed <= 1) return;
 
     setSavingKey(key);
-    await onSetClosingOdd(bet.id, {
+    setFailedKey(null);
+    const ok = await onSetClosingOdd(bet.id, {
       legs: [{ index, closingOdd: parsed }],
       source: "manual",
     });
     setSavingKey(null);
+    // O valor fica na caixa; sair dela ou carregar em Enter tenta outra vez.
+    if (!ok) {
+      setFailedKey(key);
+      return;
+    }
     setSaved((prev) => ({ ...prev, [key]: parsed }));
   };
 
@@ -128,6 +135,11 @@ export default function ClosingOddsSheet({
                             <p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                               {describeLeg(bet, index)}
                             </p>
+                            {failedKey === key && (
+                              <p role="alert" className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                                {t("errors.bets.closingOdd")}
+                              </p>
+                            )}
                             <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                               {t("clv.fill.oddTaken")}{" "}
                               <span className="font-mono font-semibold text-zinc-700 dark:text-zinc-200">

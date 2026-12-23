@@ -113,38 +113,95 @@ function priceOf(subscription: Stripe.Subscription): { cents: number; currency: 
   };
 }
 
+/** Estados em que o Stripe já não volta a cobrar. */
+const FINISHED_STATUSES = new Set(["canceled", "incomplete_expired"]);
+
+export function isFinishedStatus(status: unknown): boolean {
+  return FINISHED_STATUSES.has(String(status ?? ""));
+}
+
+/**
+ * O evento pode escrever por cima do que está gravado?
+ *
+ * Há uma linha por utilizador, mas uma pessoa pode ter tido várias subscrições,
+ * e o Stripe não garante a ordem dos eventos. O fim de uma antiga não pode
+ * tirar o acesso que uma nova - ou uma oferta da equipa - está a dar.
+ */
+export function replacesStored(
+  stored: { stripe_subscription_id: string | null; status: string; current_period_end: Date | string | null } | null,
+  incoming: { id: string; status: string },
+  now = new Date(),
+): boolean {
+  if (!stored || stored.stripe_subscription_id === incoming.id) return true;
+  if (incoming.status === "active" || incoming.status === "trialing") return true;
+  const storedAlive = ["active", "trialing", "past_due"].includes(stored.status);
+  const end = stored.current_period_end ? new Date(stored.current_period_end) : null;
+  return !storedAlive || (end !== null && end.getTime() <= now.getTime());
+}
+
 /** Grava (ou atualiza) a subscrição de um utilizador a partir do objeto do Stripe. */
 async function saveStripeSubscription(userId: string, subscription: Stripe.Subscription): Promise<void> {
   const { cents, currency } = priceOf(subscription);
-  await pool.query(
-    `INSERT INTO subscriptions (
-       user_id, status, source, plan, price_cents, currency,
-       current_period_end, cancel_at_period_end, stripe_subscription_id, updated_at
-     )
-     VALUES ($1, $2, 'stripe', $3, $4, $5, $6, $7, $8, NOW())
-     ON CONFLICT (user_id) DO UPDATE SET
-       status = EXCLUDED.status,
-       source = 'stripe',
-       plan = EXCLUDED.plan,
-       price_cents = EXCLUDED.price_cents,
-       currency = EXCLUDED.currency,
-       current_period_end = EXCLUDED.current_period_end,
-       cancel_at_period_end = EXCLUDED.cancel_at_period_end,
-       stripe_subscription_id = EXCLUDED.stripe_subscription_id,
-       -- Deixou de ser uma oferta manual: o Stripe passa a mandar.
-       granted_by = NULL,
-       updated_at = NOW()`,
-    [
-      userId,
-      subscription.status,
-      PLAN.key,
-      cents,
-      currency,
-      accessEndsAt(subscription),
-      isEnding(subscription),
-      subscription.id,
-    ],
-  );
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const stored = await client.query(
+      `SELECT stripe_subscription_id, status, current_period_end
+         FROM subscriptions WHERE user_id = $1 FOR UPDATE`,
+      [userId],
+    );
+    if (!replacesStored(stored.rows[0] ?? null, subscription)) {
+      await client.query("ROLLBACK");
+      console.warn("[billing] evento de uma subscrição que já não é a atual:", subscription.id);
+      return;
+    }
+    await client.query(
+      `INSERT INTO subscriptions (
+         user_id, status, source, plan, price_cents, currency,
+         current_period_end, cancel_at_period_end, stripe_subscription_id, updated_at
+       )
+       VALUES ($1, $2, 'stripe', $3, $4, $5, $6, $7, $8, NOW())
+       ON CONFLICT (user_id) DO UPDATE SET
+         status = EXCLUDED.status,
+         source = 'stripe',
+         plan = EXCLUDED.plan,
+         price_cents = EXCLUDED.price_cents,
+         currency = EXCLUDED.currency,
+         current_period_end = EXCLUDED.current_period_end,
+         cancel_at_period_end = EXCLUDED.cancel_at_period_end,
+         stripe_subscription_id = EXCLUDED.stripe_subscription_id,
+         -- Deixou de ser uma oferta manual: o Stripe passa a mandar.
+         granted_by = NULL,
+         updated_at = NOW()`,
+      [
+        userId,
+        subscription.status,
+        PLAN.key,
+        cents,
+        currency,
+        accessEndsAt(subscription),
+        isEnding(subscription),
+        subscription.id,
+      ],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Outra subscrição viva do mesmo cliente, se houver. Quem ficou com duas e
+ * cancela uma continua a pagar a que sobra, e tem de continuar a ter acesso.
+ */
+async function otherLiveSubscription(subscription: Stripe.Subscription): Promise<Stripe.Subscription | null> {
+  const customer = typeof subscription.customer === "string" ? subscription.customer : subscription.customer?.id;
+  if (!customer) return null;
+  const list = await getStripe().subscriptions.list({ customer, status: "active", limit: 10 });
+  return list.data.find((other) => other.id !== subscription.id) ?? null;
 }
 
 /**
@@ -190,9 +247,6 @@ export async function cancelStripeSubscription(subscriptionId: string): Promise<
     return false;
   }
 }
-
-/** Estados em que o Stripe já não volta a cobrar. */
-const FINISHED_STATUSES = new Set(["canceled", "incomplete_expired"]);
 
 /** Só o que é preciso do Stripe, para se poder testar sem ele. */
 export interface SubscriptionsApi {
@@ -363,7 +417,10 @@ export async function stripeWebhook(req: Request, res: Response): Promise<void> 
         const subscription = event.data.object as Stripe.Subscription;
         const userId = await userIdForSubscription(subscription);
         if (userId) {
-          await saveStripeSubscription(userId, subscription);
+          const current = isFinishedStatus(subscription.status)
+            ? ((await otherLiveSubscription(subscription)) ?? subscription)
+            : subscription;
+          await saveStripeSubscription(userId, current);
         } else {
           console.warn("[billing] subscrição sem utilizador conhecido:", subscription.id);
         }

@@ -26,6 +26,7 @@ import {
 } from "./middleware/authMiddleware.js";
 import { requireSubscription } from "./middleware/accessMiddleware.js";
 import { rateLimit } from "./middleware/rateLimit.js";
+import { VISION_MODELS } from "./lib/gemini.js";
 
 // O .env.local sobrepõe-se ao .env; um .env.<branch>.local sobrepõe-se aos
 // dois. Assim a branch "test" pode apontar para a BD de dev criando um
@@ -271,7 +272,7 @@ boletim: cada cartão/linha com a sua própria stake e odd é uma aposta distint
 Se não conseguires identificar alguma informação com certeza, faz a melhor estimativa ou deixa em branco.
 `;
 
-    const modelsToTry = ["gemini-2.5-flash", "gemini-1.5-flash"];
+    const modelsToTry = VISION_MODELS;
     let response: any = null;
     let lastError: any = null;
     const maxAttempts = 3; // Reduzido para 3 para evitar dar timeout na Vercel
@@ -295,7 +296,8 @@ Se não conseguires identificar alguma informação com certeza, faz a melhor es
           ],
           config: {
             systemInstruction: systemInstruction,
-            temperature: 0.1,
+            // Os Gemini 3 deixaram de aceitar parâmetros de amostragem.
+            ...(model.startsWith("gemini-2.") ? { temperature: 0.1 } : {}),
             responseMimeType: "application/json",
             responseSchema: {
               type: Type.OBJECT,

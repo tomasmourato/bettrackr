@@ -20,6 +20,7 @@ import {
   parseNgState,
   nextWakeUp,
   pendingLegsFrom,
+  watchedLegsFrom,
   readyToWrite,
 } from "./closing-odds.js";
 
@@ -548,7 +549,9 @@ async function writeClosingOdd(cfg, bet, body) {
 /** Um alarme de cada vez, para o apito mais próximo menos a antecedência. */
 async function scheduleClosingOddsAlarm(bets, now = Date.now()) {
   await chrome.alarms.clear(CLOSING_ALARM);
-  const when = nextWakeUp(pendingLegsFrom(bets, now), now);
+  // Todas as vigiadas e nao so as da janela: um jogo a 3 horas tambem precisa
+  // de alarme, senao ninguem acordava a extensao quando a janela abrisse.
+  const when = nextWakeUp(watchedLegsFrom(bets, now), now);
   if (when === null) return;
   // O mínimo do MV3 é um minuto; abaixo disso o alarme não dispara.
   await chrome.alarms.create(CLOSING_ALARM, { when: Math.max(when, now + 60 * 1000) });

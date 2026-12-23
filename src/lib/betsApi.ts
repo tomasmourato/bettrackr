@@ -153,6 +153,8 @@ export function mapBetToApi(bet: Bet) {
     stake: bet.stake,
     odd: bet.odd,
     closingOdd: bet.closingOdd ?? null,
+    // Só conta ao criar (um backup traz as ignoradas); o PUT não mexe nisto.
+    isIgnored: bet.isIgnored ?? false,
     isFreebet: bet.isFreebet,
     freebetType: bet.freebetType,
     isRiskFree: bet.isRiskFree ?? false,
@@ -194,8 +196,31 @@ export async function createBet(bet: Bet): Promise<Bet> {
   return mapBetFromApi(data.bet);
 }
 
+// Limites de um lote. O servidor aceita 1000 apostas e 4 MB por pedido, mas a
+// resposta devolve-as todas e o alojamento também lhe põe um teto - daí a folga.
+const BATCH_MAX_BETS = 500;
+const BATCH_MAX_CHARS = 1_500_000;
+
+/** Parte uma importação grande em lotes que o servidor aceita, pela ordem dada. */
+export function betBatches(bets: Bet[]): Bet[][] {
+  const batches: Bet[][] = [];
+  let chars = 0;
+  for (const bet of bets) {
+    const size = JSON.stringify(mapBetToApi(bet)).length;
+    const current = batches[batches.length - 1];
+    if (!current || current.length >= BATCH_MAX_BETS || chars + size > BATCH_MAX_CHARS) {
+      batches.push([bet]);
+      chars = size;
+    } else {
+      current.push(bet);
+      chars += size;
+    }
+  }
+  return batches;
+}
+
 // ------------------------------------------------------------
-// POST /api/bets/bulk -> cria várias apostas numa só transação.
+// POST /api/bets/bulk -> cria um lote de apostas numa só transação.
 // ------------------------------------------------------------
 export async function createBets(bets: Bet[]): Promise<Bet[]> {
   const res = await authFetch("/api/bets/bulk", {

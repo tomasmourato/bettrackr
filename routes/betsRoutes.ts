@@ -173,7 +173,18 @@ export function withStoredClosingOdds(body: any, stored: any): any {
             ? body?.metadata
             : { ...carried, ...(body?.metadata ?? {}) };
 
-    return { ...body, selections, metadata };
+    // Uma múltipla pode ter a linha de fecho só no total, sem as pernas. A casa
+    // também não a manda, e aí não há pernas de onde a voltar a derivar. Não se
+    // traz se entretanto caiu ou foi anulada uma perna: seria a linha de outro
+    // boletim.
+    const anuladas = (legs: any[]) => legs.filter((leg) => leg?.result === "ANULADA").length;
+    const soNoTotal =
+        combineClosingOdds(previous) === null &&
+        incoming.length === previous.length &&
+        anuladas(selections) === anuladas(previous);
+    const closingOdd = soNoTotal ? (stored?.closing_odd ?? null) : null;
+
+    return { ...body, selections, metadata, closingOdd };
 }
 
 /** O que a pessoa escreve na app e que a casa de apostas nunca sabe. */
@@ -311,6 +322,15 @@ router.use(attachAccess);
 // Colunas devolvidas ao frontend - lista única partilhada com o SSR (server.ts).
 const BET_COLUMNS = BET_SELECT_COLUMNS;
 
+/**
+ * Uma aposta tal como pode sair daqui: sem a linha de fecho para quem não tem
+ * subscrição. Vale para TODAS as respostas e não só para a lista - gravar uma
+ * aposta devolve-a inteira, e por aí a odd de fecho saía na mesma.
+ */
+function forViewer(req: AccessRequest, row: any): any {
+    return req.access?.entitled === true ? row : semClv(row);
+}
+
 const VALID_FREEBET_TYPES = ["SNR", "SR"];
 const UUID_RE =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -350,6 +370,8 @@ interface ParsedPayload {
     error?: string;
     values?: any[];
     accountId?: string | null;
+    /** Só conta ao criar; numa aposta que já existe muda-se no PATCH /:id/ignore. */
+    isIgnored?: boolean;
 }
 
 function trimOrNull(value: any): string | null {
@@ -513,6 +535,7 @@ function parseBetPayload(body: any): ParsedPayload {
             closingOdd,
         ],
         accountId,
+        isIgnored: b.isIgnored === true,
     };
 }
 
@@ -561,7 +584,7 @@ router.get("/", async (req: AccessRequest, res) => {
 // ============================================================
 // POST /api/bets  -> cria uma bet associada ao utilizador autenticado
 // ============================================================
-router.post("/", async (req: AuthenticatedRequest, res) => {
+router.post("/", async (req: AccessRequest, res) => {
     try {
         const parsed = parseBetPayload(req.body);
         if (parsed.error) {
@@ -584,13 +607,13 @@ router.post("/", async (req: AuthenticatedRequest, res) => {
          (user_id, type, status, stake, odd, is_freebet, potential_return,
           final_return, net_profit, bookmaker, date_time, notes, origin,
           selections, comment, tags, metadata, freebet_type, is_risk_free,
-          account_id, closing_odd)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+          account_id, closing_odd, is_ignored)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
        RETURNING ${BET_COLUMNS}`,
-            [req.user!.id, ...parsed.values!],
+            [req.user!.id, ...parsed.values!, parsed.isIgnored === true],
         );
 
-        res.status(201).json({ success: true, bet: result.rows[0] });
+        res.status(201).json({ success: true, bet: forViewer(req, result.rows[0]) });
     } catch (error: any) {
         const payloadError = dbErrorMessage(error);
         if (payloadError) {
@@ -629,7 +652,7 @@ export async function insertBetsInTransaction(
                     message: `Bet inválida no índice ${i}: ${parsed.error}`,
                 };
             }
-            parsedAll.push(parsed.values!);
+            parsedAll.push([...parsed.values!, parsed.isIgnored === true]);
             accountIds.push(parsed.accountId ?? null);
         }
         const accountError = await validateAccountOwnership(client, userId, accountIds);
@@ -647,8 +670,8 @@ export async function insertBetsInTransaction(
            (user_id, type, status, stake, odd, is_freebet, potential_return,
             final_return, net_profit, bookmaker, date_time, notes, origin,
             selections, comment, tags, metadata, freebet_type, is_risk_free,
-            account_id, closing_odd)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+            account_id, closing_odd, is_ignored)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
          ON CONFLICT (user_id, (metadata->>'importKey'))
            WHERE metadata->>'importKey' IS NOT NULL
            DO NOTHING
@@ -673,7 +696,7 @@ export async function insertBetsInTransaction(
     }
 }
 
-async function handleBatch(req: AuthenticatedRequest, res: Response, replace: boolean) {
+async function handleBatch(req: AccessRequest, res: Response, replace: boolean) {
     const { bets } = req.body ?? {};
 
     if (!Array.isArray(bets) || bets.length === 0) {
@@ -697,7 +720,11 @@ async function handleBatch(req: AuthenticatedRequest, res: Response, replace: bo
             bets,
             { replace },
         );
-        res.status(201).json({ success: true, bets: inserted, skipped });
+        res.status(201).json({
+            success: true,
+            bets: inserted.map((row) => forViewer(req, row)),
+            skipped,
+        });
     } catch (error: any) {
         if (error && error.statusCode === 400) {
             res.status(400).json({ error: error.message });
@@ -718,13 +745,13 @@ async function handleBatch(req: AuthenticatedRequest, res: Response, replace: bo
 // ============================================================
 // POST /api/bets/bulk  -> cria várias bets numa transação
 // ============================================================
-router.post("/bulk", (req: AuthenticatedRequest, res) => handleBatch(req, res, false));
+router.post("/bulk", (req: AccessRequest, res) => handleBatch(req, res, false));
 
 // ============================================================
 // PUT /api/bets  -> troca TODAS as bets do utilizador pelas recebidas,
 // ou não troca nenhuma (usado por "repor dados demo")
 // ============================================================
-router.put("/", (req: AuthenticatedRequest, res) => handleBatch(req, res, true));
+router.put("/", (req: AccessRequest, res) => handleBatch(req, res, true));
 
 // ============================================================
 // PUT /api/bets/:id  -> substitui os campos editáveis de uma bet
@@ -819,7 +846,7 @@ router.put("/:id", async (req: AccessRequest, res) => {
             await client.query("COMMIT");
             committed = true;
         }
-        res.json({ success: true, bet: result.rows[0] });
+        res.json({ success: true, bet: forViewer(req, result.rows[0]) });
     } catch (error: any) {
         const payloadError = dbErrorMessage(error);
         if (payloadError) {
@@ -845,7 +872,7 @@ router.put("/:id", async (req: AccessRequest, res) => {
 // Endpoint dedicado e leve: não revalida nem substitui a aposta toda como o
 // PUT - só alterna a flag e (opcionalmente) o comentário.
 // ============================================================
-router.patch("/:id/ignore", async (req: AuthenticatedRequest, res) => {
+router.patch("/:id/ignore", async (req: AccessRequest, res) => {
     try {
         const { id } = req.params;
         const ignored =
@@ -872,7 +899,7 @@ router.patch("/:id/ignore", async (req: AuthenticatedRequest, res) => {
             res.status(404).json({ error: "Bet não encontrada." });
             return;
         }
-        res.json({ success: true, bet: result.rows[0] });
+        res.json({ success: true, bet: forViewer(req, result.rows[0]) });
     } catch (error: any) {
         if (error?.code === "22P02") {
             res.status(404).json({ error: "Bet não encontrada." });

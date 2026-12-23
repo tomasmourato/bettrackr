@@ -80,7 +80,7 @@ interface DashboardProps {
   // Gravar a odd de fecho a partir da caixa de entrada do CLV. Ausente na
   // vista de um amigo, que é só de leitura - aí a secção mostra os números
   // mas não oferece o preenchimento.
-  onSetClosingOdd?: (id: string, input: ClosingOddInput) => Promise<void>;
+  onSetClosingOdd?: (id: string, input: ClosingOddInput) => Promise<boolean>;
 }
 
 export interface DashboardBetsFilters {

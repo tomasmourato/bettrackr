@@ -23,7 +23,7 @@ import { useI18n } from "../lib/i18n";
 interface ClosingOddsModalProps {
   bets: Bet[];
   onClose: () => void;
-  onSetClosingOdd: (id: string, input: ClosingOddInput) => Promise<void>;
+  onSetClosingOdd: (id: string, input: ClosingOddInput) => Promise<boolean>;
 }
 
 const inputClasses =
@@ -58,6 +58,7 @@ export default function ClosingOddsModal({
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<Record<string, number>>({});
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
 
   const totalLegs = useMemo(
     () => pending.reduce((sum, bet) => sum + (bet.selections?.length || 0), 0),
@@ -71,11 +72,17 @@ export default function ClosingOddsModal({
     if (parsed === null || parsed <= 1) return;
 
     setSavingKey(key);
-    await onSetClosingOdd(bet.id, {
+    setFailedKey(null);
+    const ok = await onSetClosingOdd(bet.id, {
       legs: [{ index, closingOdd: parsed }],
       source: "manual",
     });
     setSavingKey(null);
+    // O valor fica na caixa; sair dela ou carregar em Enter tenta outra vez.
+    if (!ok) {
+      setFailedKey(key);
+      return;
+    }
     setSaved((prev) => ({ ...prev, [key]: parsed }));
   };
 
@@ -160,6 +167,11 @@ export default function ClosingOddsModal({
                               <p className="truncate text-xs font-semibold text-zinc-800 dark:text-zinc-100">
                                 {describeLeg(bet, index)}
                               </p>
+                              {failedKey === key && (
+                                <p role="alert" className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                                  {t("errors.bets.closingOdd")}
+                                </p>
+                              )}
                             </div>
 
                             <div className="shrink-0 text-right">
