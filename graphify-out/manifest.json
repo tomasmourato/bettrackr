@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "vercel.json": {
-    "mtime": 1792839223.6171045,
-    "seen": 1797982791.4280806,
-    "ast_hash": "b4490924cd94f8ae59c91bb694dcc2a0",
+    "mtime": 1797986237.153876,
+    "seen": 1797986251.7901428,
+    "ast_hash": "8d982d0ceedd9ad5bc4e83bb22b58ff8",
     "semantic_hash": ""
   },
   "vite.config.ts": {
@@ -486,9 +486,9 @@
     "semantic_hash": ""
   },
   "routes/insightsRoutes.ts": {
-    "mtime": 1797983959.2974844,
-    "seen": 1797984586.0776923,
-    "ast_hash": "23f8655f33582ad3bce72923e6286247",
+    "mtime": 1797986237.1548693,
+    "seen": 1797986251.7899323,
+    "ast_hash": "dd123d7dd2e74733ccd7a9a04508f40c",
     "semantic_hash": ""
   },
   "routes/socialRoutes.ts": {

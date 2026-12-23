@@ -88514,7 +88514,7 @@
       "confidence_score": 0.85,
       "context": "argument",
       "source_file": "routes/insightsRoutes.ts",
-      "source_location": "L935",
+      "source_location": "L939",
       "weight": 1.0
     },
     {
@@ -88526,7 +88526,7 @@
       "confidence_score": 0.85,
       "context": "argument",
       "source_file": "routes/insightsRoutes.ts",
-      "source_location": "L936",
+      "source_location": "L940",
       "weight": 1.0
     },
     {
@@ -89111,5 +89111,5 @@
       "source_file": "public/pwa-512x512.png"
     }
   ],
-  "built_at_commit": "72f5107d4e9cd7f5982b2c8f9dccf1529df241e0"
+  "built_at_commit": "9973f3027b5f71398c97210ceb2d24a6f3289e90"
 }

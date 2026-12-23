@@ -904,6 +904,10 @@ async function ensureInsightsForDate(date: string, lang: Lang) {
 // GET /api/insights/cron -> pré-gera as dicas do dia (Vercel Cron)
 // Fica ANTES do authenticateToken: não há utilizador, a autenticação é o
 // segredo partilhado que a Vercel envia em Authorization: Bearer.
+//
+// Corre às 07:00 UTC (vercel.json) e tem de ser DEPOIS da passagem diária do
+// agente de CLV, às 06:15 de Lisboa (bot/vps/instalar.sh): é ela que entrega as
+// odds do dia, e as dicas geradas antes disso saem sem preços reais.
 // ============================================================
 router.get("/cron", async (req, res) => {
   const secret = process.env.CRON_SECRET;
