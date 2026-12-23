@@ -423,7 +423,7 @@ function ActivationCard({
           >
             {hidden ? <Eye size={14} /> : <EyeOff size={14} />}
           </button>
-          {activation?.active && (
+          {activation && (
             <button type="button" onClick={() => void remove()} className={GHOST_BUTTON} disabled={busy}>
               <Trash2 size={14} />
               {t("bot.act.deactivate")}

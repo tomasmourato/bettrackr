@@ -42,6 +42,7 @@ import ClosingOddsSheet from "../components/ClosingOddsSheet";
 import type { ClosingOddInput } from "../../lib/betsApi";
 import type { DashboardBetsFilters } from "../../components/Dashboard";
 import { calculateDashboardStats, safeNum } from "../../utils";
+import { monthlyProfit } from "../../lib/monthlyProfit";
 import { useI18n, type TKey } from "../../lib/i18n";
 import { hasBetsWithoutSport, listSports, matchesSportFilter, NO_SPORT } from "../../lib/sportFilter";
 import { SectionHeader, MobileCard, ListGroup, ListItem, BottomSheet, Pressable, ChipGroup } from "../ui";
@@ -242,23 +243,16 @@ export default function MobileDashboard({
     return [{ i: 0, lucro: 0 }, ...data];
   }, [bets]);
 
-  // Lucro por mês (últimos 6 meses).
+  // Lucro por mês, dentro do período escolhido (sem período, os últimos 6 meses).
   const monthlySeries = useMemo(() => {
-    const now = new Date();
-    const months: { year: number; month: number; label: string; profit: number }[] = [];
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      months.push({ year: d.getFullYear(), month: d.getMonth(), label: formatDate(d, { month: "short" }), profit: 0 });
-    }
-    bets.forEach((b) => {
-      if (b.status === "POR_LIQUIDAR" || !b.dateTime) return;
-      const [y, m] = b.dateTime.split(" ")[0].split("-").map(Number);
-      if (!y || !m) return;
-      const found = months.find((md) => md.year === y && md.month === m - 1);
-      if (found) found.profit += safeNum(b.netProfit);
+    const months = monthlyProfit(bets, range);
+    // Com mais de um ano há dois "jan": só o ano os distingue.
+    const withYear = months.length > 12;
+    return months.map(({ year, month, profit }) => {
+      const label = formatDate(new Date(year, month, 1), { month: "short" });
+      return { month: withYear ? `${label} ${String(year).slice(2)}` : label, profit };
     });
-    return months.map((md) => ({ month: md.label, profit: Number(md.profit.toFixed(2)) }));
-  }, [bets, formatDate]);
+  }, [bets, range, formatDate]);
 
   // Distribuição de resultados (só resolvidas).
   const statusData = useMemo(() => {
@@ -656,7 +650,7 @@ export default function MobileDashboard({
             <BarChart data={monthlySeries} margin={{ top: 6, right: 0, bottom: 0, left: 0 }}>
               <XAxis dataKey="month" tick={{ fontSize: 10, fill: axisColor }} axisLine={false} tickLine={false} />
               <Tooltip cursor={{ fill: isDark ? "#27272a55" : "#f4f4f555" }} contentStyle={tooltipStyle} formatter={(v) => [money(Number(v)), t("dashboard.profit")]} />
-              <Bar dataKey="profit" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+              <Bar dataKey="profit" radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={false}>
                 {monthlySeries.map((m, i) => (
                   <Cell key={i} fill={m.profit >= 0 ? "#10b981" : "#f43f5e"} />
                 ))}

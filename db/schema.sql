@@ -20,9 +20,10 @@ CREATE TABLE IF NOT EXISTS users (
   -- Idioma da interface; NULL = nunca configurado -> o cliente decide. Ver 013.
   language TEXT CONSTRAINT users_language_check CHECK (language IS NULL OR language IN ('pt', 'en')),
   -- Papel: 'admin' dá acesso ao painel de gestão e dispensa subscrição; o
-  -- 'founder' é um 'admin' que a API não despromove nem apaga. Ver 015 e 017.
+  -- 'founder' é um 'admin' que a API não despromove nem apaga; o 'botuser' só
+  -- usa o bot da Betclic, sem gerir nada. Ver 015, 017 e 023.
   role TEXT NOT NULL DEFAULT 'user'
-    CONSTRAINT users_role_check CHECK (role IN ('user', 'admin', 'founder')),
+    CONSTRAINT users_role_check CHECK (role IN ('user', 'admin', 'founder', 'botuser')),
   -- Fim do período experimental das funcionalidades pagas; NULL = sem período,
   -- que é como as contas novas nascem. Sem DEFAULT de propósito: os 14 dias
   -- foram só para quem já tinha conta ao lançar a subscrição (ver 015 e 016).
@@ -229,8 +230,107 @@ CREATE TABLE IF NOT EXISTS friendships (
 );
 
 -- ------------------------------------------------------------
+-- Odds do dia para as dicas de IA: uma linha por jogo, entregue pelo agente de
+-- madrugada. Ver migração 020_daily_odds.
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS daily_odds (
+  odds_date DATE NOT NULL,
+  match_id TEXT NOT NULL,
+  event TEXT NOT NULL,
+  competition TEXT,
+  kickoff_utc TIMESTAMPTZ,
+  markets JSONB NOT NULL,
+  captured_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW()),
+  PRIMARY KEY (odds_date, match_id)
+);
+
+-- ------------------------------------------------------------
+-- Bot da Betclic: as passagens e o token de ativação de cada conta (cifrado).
+-- Em `source`, 'disabled' marca uma conta que o dono desativou no painel.
+-- Ver migrações 021, 022 e 024.
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS bot_runs (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  started_at TIMESTAMP WITH TIME ZONE NOT NULL,
+  duration_ms INTEGER,
+  ok BOOLEAN NOT NULL,
+  read_count INTEGER NOT NULL DEFAULT 0,
+  imported INTEGER NOT NULL DEFAULT 0,
+  error TEXT,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc', NOW())
+);
+
+CREATE TABLE IF NOT EXISTS bot_context_tokens (
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_enc TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'manual',
+  expires_at TIMESTAMP WITH TIME ZONE,
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT TIMEZONE('utc', NOW()),
+  account_id UUID REFERENCES bookie_accounts(id) ON DELETE CASCADE
+);
+
+-- ------------------------------------------------------------
+-- Notificações (bot ou agente parados) e os dispositivos que recebem o push.
+-- Ver migração 025.
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS notifications (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  read_at TIMESTAMP WITH TIME ZONE,
+  resolved_at TIMESTAMP WITH TIME ZONE,
+  pushed_at TIMESTAMP WITH TIME ZONE
+);
+
+CREATE TABLE IF NOT EXISTS push_devices (
+  token TEXT PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  platform TEXT NOT NULL DEFAULT 'android',
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  last_seen_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+-- ------------------------------------------------------------
+-- As passagens do agente de CLV, para o painel do bot. Ver migração 026.
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS clv_agent_runs (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  kind TEXT NOT NULL DEFAULT 'capture' CHECK (kind IN ('capture', 'daily')),
+  started_at TIMESTAMP WITH TIME ZONE NOT NULL,
+  duration_ms INTEGER,
+  ok BOOLEAN NOT NULL,
+  candidates INTEGER,
+  matches INTEGER NOT NULL DEFAULT 0,
+  read_count INTEGER NOT NULL DEFAULT 0,
+  written INTEGER NOT NULL DEFAULT 0,
+  failures TEXT,
+  error TEXT,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc', NOW())
+);
+
+-- ------------------------------------------------------------
 -- Índices
 -- ------------------------------------------------------------
+-- A mesma aposta importada duas vezes é uma só. O /api/bets/bulk depende deste
+-- índice (ON CONFLICT): sem ele, nenhuma importação grava. Ver 020_dedup.
+CREATE UNIQUE INDEX IF NOT EXISTS bets_user_import_key_key
+  ON bets (user_id, (metadata->>'importKey'))
+  WHERE metadata->>'importKey' IS NOT NULL;
+CREATE INDEX IF NOT EXISTS daily_odds_dia_apito_idx ON daily_odds (odds_date, kickoff_utc);
+CREATE INDEX IF NOT EXISTS daily_odds_match_idx ON daily_odds (match_id);
+CREATE INDEX IF NOT EXISTS bot_runs_user_started_idx ON bot_runs (user_id, started_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS bot_context_tokens_user_account
+  ON bot_context_tokens (user_id, account_id);
+CREATE UNIQUE INDEX IF NOT EXISTS bot_context_tokens_user_legacy
+  ON bot_context_tokens (user_id) WHERE account_id IS NULL;
+CREATE INDEX IF NOT EXISTS notifications_user_created_idx ON notifications (user_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS notifications_bot_stalled_open
+  ON notifications (user_id) WHERE kind = 'bot_stalled' AND resolved_at IS NULL;
+CREATE INDEX IF NOT EXISTS push_devices_user_idx ON push_devices (user_id);
+CREATE INDEX IF NOT EXISTS clv_agent_runs_started_idx ON clv_agent_runs (started_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_key ON users(username);
 CREATE INDEX IF NOT EXISTS idx_bets_user_id ON bets(user_id);
 CREATE INDEX IF NOT EXISTS idx_bets_account_id ON bets(account_id);

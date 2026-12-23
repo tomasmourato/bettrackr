@@ -146,7 +146,9 @@ async function lerJogo(t: Trabalho) {
         headers: { "User-Agent": UA, "Accept-Language": "pt-PT,pt;q=0.9" },
         signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!res.ok) return { erro: `http-${res.status}` };
+    if (!res.ok) {
+        return { erro: `http-${res.status}`, recusa: res.status === 403 || res.status === 429 };
+    }
 
     const html = await res.text();
     const page = readMatchPage(html, t.matchId);
@@ -321,6 +323,12 @@ async function passagem(rel: Relatorio) {
             const r = await lerJogo(jogo);
             if (r.leitura) leituras.push(r.leitura);
             else rel.falhas.push(`${jogo.matchId}:${r.erro}`);
+            // A casa a recusar-nos: insistir nos outros jogos só prolongava o
+            // bloqueio. O que já se leu segue na mesma, como na passagem diária.
+            if (r.recusa) {
+                rel.falhas.push(`recusado-pela-casa:${r.erro}`);
+                break;
+            }
             // Leitura feita, mas incompleta: fica no painel para se perceber
             // que pernas ficaram sem odd de fecho, e porquê.
             if (r.avisos?.length) rel.falhas.push(...r.avisos);

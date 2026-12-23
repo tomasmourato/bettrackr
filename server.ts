@@ -121,7 +121,7 @@ app.use("/api", (req, res, next) => {
   if (origin && NATIVE_APP_ORIGINS.has(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
     res.setHeader("Access-Control-Max-Age", "86400");
   }
@@ -158,7 +158,15 @@ app.get("/api/health", async (_req, res) => {
 
 // Limites por IP: trava força bruta no login/registo e protege a quota do
 // Gemini. Janela de 10 minutos.
-app.use("/api/auth", rateLimit({ windowMs: 10 * 60 * 1000, max: 30 }));
+//
+// Só as rotas onde se tentam passwords têm o limite apertado. O /me (cada
+// arranque da app e cada importação da extensão) contava para os mesmos 30, e
+// numa casa com vários aparelhos bastava usar a app para ficar sem login.
+app.use(
+  ["/api/auth/login", "/api/auth/register", "/api/auth/change-password"],
+  rateLimit({ windowMs: 10 * 60 * 1000, max: 30 }),
+);
+app.use("/api/auth", rateLimit({ windowMs: 10 * 60 * 1000, max: 300 }));
 app.use("/api/parse-screenshot", rateLimit({ windowMs: 10 * 60 * 1000, max: 30 }));
 app.use("/api/insights", rateLimit({ windowMs: 10 * 60 * 1000, max: 30 }));
 // Criar sessões de pagamento é caro do lado do Stripe; o /status é lido em

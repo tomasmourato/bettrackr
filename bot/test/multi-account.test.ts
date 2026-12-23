@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { withAccountId, parseActivations } from "../src/bettrackr";
+import { accountsToProcess, fetchActivations, parseActivations, parseDisabled, withAccountId } from "../src/bettrackr";
 
 // Multi-conta: cada conta Betclic importa para a sua bookie_account. O bot
 // etiqueta as apostas com o accountId e le uma ativacao por conta do servidor.
@@ -52,5 +52,32 @@ describe("parseActivations", () => {
     expect(parseActivations({ activations: null })).toEqual([]);
     expect(parseActivations(null)).toEqual([]);
     expect(parseActivations({ activations: "nope" })).toEqual([]);
+  });
+});
+
+describe("contas desativadas no painel", () => {
+  test("ficam de fora mesmo com cofre neste dispositivo", () => {
+    expect(accountsToProcess(["a1", "a2"], ["a2", "a3"], ["a1"])).toEqual(["a2", "a3"]);
+    expect(accountsToProcess(["a1"], [], ["a1"])).toEqual([]);
+  });
+
+  test("um servidor antigo nao manda a lista", () => {
+    expect(parseDisabled({ activations: [] })).toEqual([]);
+    expect(parseDisabled({ disabled: ["a1", "", 3] })).toEqual(["a1"]);
+  });
+
+  test("sem conseguir ler a lista, a passagem para em vez de adivinhar", async () => {
+    const original = globalThis.fetch;
+    const answer = (status: number) => {
+      globalThis.fetch = (async () => new Response("{}", { status })) as any;
+      return fetchActivations({ base: "http://x", token: "t" });
+    };
+    try {
+      await expect(answer(500)).rejects.toThrow("respondeu 500");
+      await expect(answer(401)).rejects.toThrow("respondeu 401");
+      expect(await answer(503)).toEqual({ activations: [], disabled: [] });
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 });

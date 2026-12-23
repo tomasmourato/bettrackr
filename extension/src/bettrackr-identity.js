@@ -16,6 +16,28 @@ function responseError(status, data) {
   return data?.error || `Não foi possível validar a sessão BetTrackr (HTTP ${status}).`;
 }
 
+/**
+ * O que se guarda depois do login no popup.
+ *
+ * O id do utilizador vai junto com o token: antes ficava o de quem lá estava, e
+ * entrar com outra conta dava "a extensão está ligada a outro utilizador" em
+ * todas as importações. As contas escolhidas por casa são do utilizador
+ * anterior, por isso só se mantêm quando é a mesma pessoa a voltar a entrar.
+ */
+export function sessionFromLogin(data, baseUrl, previousUserId) {
+  const userId = cleanUserId(data?.user?.id) || null;
+  const samePerson = userId !== null && userId === cleanUserId(previousUserId);
+  return {
+    set: {
+      bettrackrToken: data.token,
+      bettrackrBase: baseUrl,
+      bettrackrUser: data?.user?.username ? String(data.user.username) : null,
+      bettrackrUserId: userId,
+    },
+    remove: samePerson ? [] : ["importAccountChoices"],
+  };
+}
+
 export async function verifyBettrackrIdentity({
   token,
   baseUrl,

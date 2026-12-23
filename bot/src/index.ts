@@ -32,7 +32,7 @@ import { loadVault, vaultToCredential, saveVault, credentialToVault, saveSession
 import { syncOnce } from "./sync.js";
 import { isUsable } from "./jwt.js";
 import { enrolPasskey } from "./enrol.js";
-import { BettrackrConfig, heartbeat, fetchActivations, fetchFreshToken, deleteContextToken, pushContextToken } from "./bettrackr.js";
+import { BettrackrConfig, heartbeat, fetchActivations, accountsToProcess, fetchFreshToken, deleteContextToken, pushContextToken } from "./bettrackr.js";
 
 interface Config {
   botDir: string; // pasta onde vivem os cofres/sessoes por conta
@@ -325,15 +325,27 @@ async function main() {
       const fresh = await fetchFreshToken(cfg.bettrackr);
       if (fresh) cfg.bettrackr.token = fresh;
 
-      // 2. Ativacoes por conta + contas com cofre local = conjunto a processar.
-      const activations = await fetchActivations(cfg.bettrackr);
+      // 2. Ativacoes por conta + contas com cofre local, menos as desativadas no
+      // painel = conjunto a processar.
+      const { activations, disabled } = await fetchActivations(cfg.bettrackr);
       const activationByAccount = new Map(activations.map((a) => [a.accountId, a.token]));
-      const accountIds = new Set<string>([
-        ...discoverLocalAccounts(cfg.botDir),
-        ...activationByAccount.keys(),
-      ]);
+      const accountIds = accountsToProcess(
+        discoverLocalAccounts(cfg.botDir),
+        [...activationByAccount.keys()],
+        disabled,
+      );
 
-      if (accountIds.size === 0) {
+      if (accountIds.length === 0 && disabled.length > 0) {
+        // Parado de proposito. Reporta-se na mesma, senao o vigia do servidor
+        // avisava que o bot tinha parado.
+        log("passagem: todas as contas estao desativadas no painel /bot - nada a fazer.");
+        await heartbeat(cfg.bettrackr, { ok: true, startedAt, durationMs: Date.now() - t0, read: 0, imported: 0 });
+        if (cfg.once) return;
+        await sleep(cfg.intervalSec * 1000);
+        continue;
+      }
+
+      if (accountIds.length === 0) {
         log("sem contas ativadas nem cofres locais. Ativa o bot no painel /bot (uma vez por conta).");
         if (cfg.once) process.exit(2);
         await sleep(cfg.intervalSec * 1000);

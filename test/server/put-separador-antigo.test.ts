@@ -3,6 +3,7 @@ import { saysWhatItSaw, withStoredUserText, withUntouchedClosingOdds } from "../
 import { mapBetFromApi, mapBetToApi } from "../../src/lib/betsApi";
 import { mergeSelection } from "../../src/lib/betFormSelections";
 import { combineClosingOdds } from "../../src/lib/clv";
+import { legsToRead } from "../../lib/clvCapture";
 import type { Bet } from "../../src/types";
 
 /** A linha tal como o servidor a tinha quando a página carregou. */
@@ -83,6 +84,23 @@ describe("a pessoa continua a mandar na odd de fecho", () => {
     const merged = withUntouchedClosingOdds(formBody(captured(), 1.6), captured());
     expect(merged.selections[0].closingOdd).toBe(1.6);
     expect(merged.selections[0].closingOddNoVig).toBeUndefined();
+  });
+
+  test("a que ela escreve passa a ser dela, e a captura não a troca", () => {
+    const merged = withUntouchedClosingOdds(formBody(captured(), 1.6), captured());
+    expect(merged.metadata).toEqual({ importKey: "betclic:1", closingOddSource: "manual" });
+    const kickoff = Date.now() + 15 * 60_000;
+    const legs = (metadata: unknown) => legsToRead([{
+      id: "b1",
+      metadata,
+      selections: [{
+        ...merged.selections[0],
+        startsAtUtc: new Date(kickoff).toISOString(),
+        sourceRef: { matchId: "1", selectionId: "100" },
+      }],
+    } as any], Date.now());
+    expect(legs({ closingOddSource: "server" })).toHaveLength(1);
+    expect(legs(merged.metadata)).toHaveLength(0);
   });
 });
 

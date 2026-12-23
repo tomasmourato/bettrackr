@@ -13,6 +13,18 @@ router.use(authenticateToken);
 // bastava abrir o perfil de um amigo para contornar o bloqueio.
 router.use(attachAccess);
 
+// Um id que não é um UUID não pode ser de nada: 404 logo aqui. Sem isto a base
+// de dados recusava-o e saía um erro 500, como se o servidor tivesse falhado.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+router.param("id", (_req, res, next, id) => {
+  if (UUID_RE.test(id)) next();
+  else res.status(404).json({ error: "Pedido não encontrado." });
+});
+router.param("userId", (_req, res, next, id) => {
+  if (UUID_RE.test(id)) next();
+  else res.status(404).json({ error: "Utilizador não encontrado." });
+});
+
 // ============================================================
 // Colunas de bets devolvidas ao ver o perfil de um amigo. Espelham as de
 // betsRoutes (mesmo formato que o modelo Bet do frontend espera) para poder

@@ -12,6 +12,7 @@ import type { TKey } from "../lib/i18n";
 
 const APP = "bettrackr-app";
 const EXT = "bettrackr-ext";
+const ANSWER_TIMEOUT_MS = 60_000;
 
 // Pede à extensão o token da Betclic que ela já captou (inject.js -> storage) e
 // resolve com ele. Usado pela ativação do bot no desktop (BotPanel). Promessa
@@ -71,6 +72,24 @@ export function useBetclicExtension() {
   const [progress, setProgress] = useState<string | null>(null);
   const [result, setResult] = useState<AllSourcesImportResult | null>(null);
   const reloadTimer = useRef<number | null>(null);
+  const answerTimer = useRef<number | null>(null);
+
+  // Salvaguarda: se a extensão se calar, não fica preso "a importar". Conta
+  // desde o último sinal de vida, porque uma importação grande passa do minuto;
+  // e só há um temporizador, senão o da importação anterior acabava com esta.
+  const stopWaiting = useCallback(() => {
+    if (answerTimer.current !== null) window.clearTimeout(answerTimer.current);
+    answerTimer.current = null;
+  }, []);
+  const waitForAnswer = useCallback(() => {
+    stopWaiting();
+    answerTimer.current = window.setTimeout(() => {
+      answerTimer.current = null;
+      setImporting(false);
+      setProgress(null);
+      setResult({ ok: false, errorKey: "ext.noResponse" });
+    }, ANSWER_TIMEOUT_MS);
+  }, [stopWaiting]);
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
@@ -83,7 +102,9 @@ export function useBetclicExtension() {
         if (data.version) setVersion(String(data.version));
       } else if (data.type === "PROGRESS") {
         setProgress(String(data.text || ""));
+        if (answerTimer.current !== null) waitForAnswer();
       } else if (data.type === "RESULT") {
+        stopWaiting();
         setImporting(false);
         setProgress(null);
         setResult({
@@ -115,8 +136,9 @@ export function useBetclicExtension() {
       window.removeEventListener("message", onMessage);
       window.clearTimeout(probe);
       if (reloadTimer.current) window.clearTimeout(reloadTimer.current);
+      stopWaiting();
     };
-  }, []);
+  }, [stopWaiting, waitForAnswer]);
 
   const recheck = useCallback(() => {
     setInstalled(null);
@@ -136,16 +158,8 @@ export function useBetclicExtension() {
       { source: APP, type: "IMPORT", sourceBookmakers: "all", accountIds: accountIds || null },
       window.location.origin
     );
-    // Salvaguarda: se a extensão nunca responder, não fica preso "a importar".
-    window.setTimeout(() => {
-      setImporting((busy) => {
-        if (busy) {
-          setResult({ ok: false, errorKey: "ext.noResponse" });
-        }
-        return false;
-      });
-    }, 60000);
-  }, []);
+    waitForAnswer();
+  }, [waitForAnswer]);
 
   return { installed, version, importing, progress, result, runImport, recheck };
 }

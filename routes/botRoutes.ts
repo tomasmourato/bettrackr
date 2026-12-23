@@ -124,6 +124,12 @@ function isExpired(expiresAt: string | Date | null): boolean {
   return new Date(expiresAt).getTime() <= Date.now();
 }
 
+// Marca de uma conta desativada no painel. Vai na coluna `source` e não numa nova
+// para não precisar de migração. Apagar a linha não chegava: o bot trata também
+// as contas que já têm cofre no dispositivo, e na passagem seguinte importava na
+// mesma e voltava a ativar a conta com o token que tinha acabado de renovar.
+const DISABLED = "disabled";
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // A conta é do próprio dono E de bookmaker Betclic? A ativação tem de estar
@@ -207,9 +213,9 @@ router.get("/status", async (req: AccessRequest, res) => {
       `SELECT t.account_id, t.expires_at, t.source, t.updated_at, a.label, a.username
          FROM bot_context_tokens t
          JOIN bookie_accounts a ON a.id = t.account_id
-        WHERE t.user_id = $1
+        WHERE t.user_id = $1 AND t.source <> $2
         ORDER BY a.label ASC`,
-      [req.user!.id],
+      [req.user!.id, DISABLED],
     );
     const activations = act.rows.map((row) => {
       const expired = isExpired(row.expires_at);
@@ -265,10 +271,6 @@ router.post("/context-token", async (req: AuthenticatedRequest, res) => {
     res.status(400).json({ error: "Falta a conta (accountId) a que esta ativação pertence." });
     return;
   }
-  if (!(await ownsBetclicAccount(req.user!.id, accountId))) {
-    res.status(400).json({ error: "Conta Betclic inválida ou inexistente." });
-    return;
-  }
   const expMs = decodeJwtExpMs(token);
   if (expMs === null) {
     res.status(400).json({ error: "Isto não parece um token válido da Betclic." });
@@ -279,17 +281,29 @@ router.post("/context-token", async (req: AuthenticatedRequest, res) => {
     return;
   }
   try {
+    if (!(await ownsBetclicAccount(req.user!.id, accountId))) {
+      res.status(400).json({ error: "Conta Betclic inválida ou inexistente." });
+      return;
+    }
     const enc = encryptToken(token);
-    await pool.query(
+    // Só o dono reativa uma conta desativada. O bot, ao devolver o token que
+    // renovou, não a pode ligar outra vez.
+    const saved = await pool.query(
       `INSERT INTO bot_context_tokens (user_id, account_id, token_enc, source, expires_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, TIMEZONE('utc', NOW()))
        ON CONFLICT (user_id, account_id) DO UPDATE
          SET token_enc = EXCLUDED.token_enc,
              source = EXCLUDED.source,
              expires_at = EXCLUDED.expires_at,
-             updated_at = TIMEZONE('utc', NOW())`,
-      [req.user!.id, accountId, enc, source, new Date(expMs).toISOString()],
+             updated_at = TIMEZONE('utc', NOW())
+         WHERE bot_context_tokens.source <> $6 OR EXCLUDED.source <> 'bot'
+       RETURNING account_id`,
+      [req.user!.id, accountId, enc, source, new Date(expMs).toISOString(), DISABLED],
     );
+    if (saved.rows.length === 0) {
+      res.status(409).json({ error: "Esta conta está desativada no painel." });
+      return;
+    }
     res.status(201).json({ success: true, accountId, expiresAt: new Date(expMs).toISOString(), source });
   } catch (err) {
     console.error("Erro ao guardar o token de ativação do bot:", err);
@@ -302,6 +316,8 @@ router.post("/context-token", async (req: AuthenticatedRequest, res) => {
 // arranque frio, autenticado com o JWT do BetTrackr do próprio dono. Devolve
 // um ARRAY de ativações não expiradas (uma por conta) para o bot iterar. Uma
 // lista vazia é resposta válida (o bot fica sem nada por que arrancar).
+// `disabled` traz as contas desativadas no painel, que o bot tem de saltar mesmo
+// tendo cofre local.
 // ------------------------------------------------------------
 router.get("/context-token", async (req: AuthenticatedRequest, res) => {
   if (!activationConfigured()) {
@@ -316,7 +332,12 @@ router.get("/context-token", async (req: AuthenticatedRequest, res) => {
       [req.user!.id],
     );
     const activations: Array<{ accountId: string; token: string; expiresAt: string | null; source: string }> = [];
+    const disabled: string[] = [];
     for (const row of r.rows) {
+      if (row.source === DISABLED) {
+        disabled.push(row.account_id);
+        continue;
+      }
       if (isExpired(row.expires_at)) continue; // não servir tokens mortos
       let token: string;
       try {
@@ -326,7 +347,7 @@ router.get("/context-token", async (req: AuthenticatedRequest, res) => {
       }
       activations.push({ accountId: row.account_id, token, expiresAt: row.expires_at ?? null, source: row.source });
     }
-    res.json({ activations });
+    res.json({ activations, disabled });
   } catch (err) {
     console.error("Erro ao ler os tokens de ativação do bot:", err);
     res.status(500).json({ error: "Erro ao ler a ativação." });
@@ -334,9 +355,11 @@ router.get("/context-token", async (req: AuthenticatedRequest, res) => {
 });
 
 // ------------------------------------------------------------
-// DELETE /context-token - desativa UMA conta (apaga o token guardado dessa
-// conta). O accountId vem no query (?accountId=) - usado pelo painel ao
-// desativar e pelo bot ao consumir uma ativação após um re-enrolment.
+// DELETE /context-token - tira o token de UMA conta (?accountId=).
+//   com &stop=1  -> o painel a desativar: fica a marca, e o bot pára essa conta
+//                   até o dono a voltar a ativar.
+//   sem stop     -> o bot a consumir uma ativação após um re-enrolment. Não
+//                   mexe numa conta que o dono tenha desativado.
 // ------------------------------------------------------------
 router.delete("/context-token", async (req: AuthenticatedRequest, res) => {
   const accountId = typeof req.query.accountId === "string" ? req.query.accountId.trim() : "";
@@ -345,10 +368,27 @@ router.delete("/context-token", async (req: AuthenticatedRequest, res) => {
     return;
   }
   try {
-    await pool.query(
-      "DELETE FROM bot_context_tokens WHERE user_id = $1 AND account_id = $2",
-      [req.user!.id, accountId],
-    );
+    if (req.query.stop === "1") {
+      if (!(await ownsBetclicAccount(req.user!.id, accountId))) {
+        res.status(404).json({ error: "Conta Betclic inválida ou inexistente." });
+        return;
+      }
+      await pool.query(
+        `INSERT INTO bot_context_tokens (user_id, account_id, token_enc, source, expires_at, updated_at)
+           VALUES ($1, $2, '', $3, NOW(), TIMEZONE('utc', NOW()))
+         ON CONFLICT (user_id, account_id) DO UPDATE
+           SET token_enc = '',
+               source = EXCLUDED.source,
+               expires_at = EXCLUDED.expires_at,
+               updated_at = TIMEZONE('utc', NOW())`,
+        [req.user!.id, accountId, DISABLED],
+      );
+    } else {
+      await pool.query(
+        "DELETE FROM bot_context_tokens WHERE user_id = $1 AND account_id = $2 AND source <> $3",
+        [req.user!.id, accountId, DISABLED],
+      );
+    }
     res.json({ success: true });
   } catch (err) {
     console.error("Erro ao apagar o token de ativação do bot:", err);

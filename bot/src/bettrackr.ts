@@ -208,19 +208,37 @@ export function parseActivations(data: any): Activation[] {
     .map((a: any) => ({ accountId: String(a.accountId), token: String(a.token) }));
 }
 
+// As contas que o dono desativou no painel. Um servidor antigo nao manda a lista.
+export function parseDisabled(data: any): string[] {
+  const list = Array.isArray(data?.disabled) ? data.disabled : [];
+  return list.filter((id: any): id is string => typeof id === "string" && id !== "");
+}
+
+// As contas a tratar numa passagem: as que tem cofre neste dispositivo e as
+// ativadas na app, menos as que o dono desativou. O cofre fica: se a conta for
+// reativada, o bot continua com a mesma passkey.
+export function accountsToProcess(local: string[], activated: string[], disabled: string[]): string[] {
+  const off = new Set(disabled);
+  return [...new Set([...local, ...activated])].filter((id) => !off.has(id));
+}
+
 // Vai buscar ao BetTrackr as ativacoes que o dono ativou na app (painel /bot ->
 // GET /api/bot/context-token). E o que dispensa o BETCLIC_CONTEXT_TOKEN a mao:
-// no arranque frio, o bot puxa daqui uma ativacao por conta. Devolve [] se nao
-// houver nenhuma, se todas expiraram, ou se a rede falhar - o arranque decide.
-export async function fetchActivations(cfg: BettrackrConfig): Promise<Activation[]> {
-  try {
-    const res = await fetch(`${cfg.base}/api/bot/context-token`, {
-      headers: { Authorization: `Bearer ${cfg.token}` },
-    });
-    if (!res.ok) return [];
-    const data: any = await res.json().catch(() => ({}));
-    return parseActivations(data);
-  } catch {
-    return [];
-  }
+// no arranque frio, o bot puxa daqui uma ativacao por conta. Lista vazia = nao ha
+// nenhuma, ou expiraram todas.
+//
+// Atira se nao conseguir ler: sem resposta nao se sabe que contas o dono
+// desativou, e seguir na mesma era importar uma que ele mandou parar. A passagem
+// conta como falhada e a seguinte tenta outra vez. O 503 e a excecao: e o
+// servidor a dizer que nao tem a ativacao configurada, logo nao ha desativadas.
+export async function fetchActivations(
+  cfg: BettrackrConfig,
+): Promise<{ activations: Activation[]; disabled: string[] }> {
+  const res = await fetch(`${cfg.base}/api/bot/context-token`, {
+    headers: { Authorization: `Bearer ${cfg.token}` },
+  });
+  if (res.status === 503) return { activations: [], disabled: [] };
+  if (!res.ok) throw new Error(`BetTrackr respondeu ${res.status} ao ler as contas ativadas`);
+  const data: any = await res.json();
+  return { activations: parseActivations(data), disabled: parseDisabled(data) };
 }

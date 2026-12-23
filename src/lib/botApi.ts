@@ -85,9 +85,9 @@ export async function activateBot(
   return data as { accountId: string; expiresAt: string; source: BotActivationSource };
 }
 
-// Desativa UMA conta: apaga o token guardado dessa conta.
+// Desativa UMA conta: apaga o token guardado e diz ao bot que a deixe em paz.
 export async function deactivateBot(accountId: string): Promise<void> {
-  const res = await authFetch(`/api/bot/context-token?accountId=${encodeURIComponent(accountId)}`, {
+  const res = await authFetch(`/api/bot/context-token?accountId=${encodeURIComponent(accountId)}&stop=1`, {
     method: "DELETE",
   });
   if (!res.ok) {

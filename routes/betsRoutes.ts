@@ -1,4 +1,5 @@
 import { Router, type Response } from "express";
+import type { PoolClient } from "pg";
 import { BET_SELECT_COLUMNS } from "../db/betColumns.js";
 import pool from "../db/pool.js";
 import {
@@ -279,7 +280,21 @@ export function withUntouchedClosingOdds(body: any, stored: any): any {
     // Sem ninguém ter mexido, a combinada e a marca de captura (quem leu, e
     // quando) também são as gravadas: vêm no mesmo pacote que as pernas.
     const closingOdd = allKept ? (stored?.closing_odd ?? null) : body?.closingOdd;
-    if (anyTouched) return { ...body, selections, closingOdd };
+    if (anyTouched) {
+        // Uma odd escrita aqui é da pessoa. Com a marca antiga ("server") a
+        // captura automática achava que era dela e passava-lhe por cima.
+        const written = incoming.some(
+            (leg) => !closingOddUntouched(leg) && leg?.closingOdd != null && leg.closingOdd !== "",
+        );
+        if (!written) return { ...body, selections, closingOdd };
+        const { closingOddCapturedAt, closingOddLeadMinutes, ...rest } = body?.metadata ?? {};
+        return {
+            ...body,
+            selections,
+            closingOdd,
+            metadata: { ...rest, closingOddSource: "manual" },
+        };
+    }
 
     const storedMeta =
         stored?.metadata && typeof stored.metadata === "object" ? stored.metadata : {};
@@ -318,6 +333,13 @@ router.use(requireSubscriptionForExtension);
 // acesso e CARREGADO aqui sem recusar nada: quem decide o que fazer com ele sao
 // os handlers, que cortam o CLV do payload de quem nao tem subscricao.
 router.use(attachAccess);
+
+// Um id que não é um UUID não pode ser de nada: 404 logo aqui. Sem isto a base
+// de dados recusava-o e saía um erro 500, como se o servidor tivesse falhado.
+router.param("id", (_req, res, next, id) => {
+    if (UUID_RE.test(id)) next();
+    else res.status(404).json({ error: "Bet não encontrada." });
+});
 
 // Colunas devolvidas ao frontend - lista única partilhada com o SSR (server.ts).
 const BET_COLUMNS = BET_SELECT_COLUMNS;
@@ -776,10 +798,11 @@ router.put("/:id", async (req: AccessRequest, res) => {
     // linha é preciso pela mesma razão do PATCH /:id/closing-odd: a captura
     // automática pode estar a escrever a odd de fecho no preciso momento em que
     // a importação reescreve a aposta.
-    const client = mandaNasOdds && !comparaComGravado ? null : await pool.connect();
+    let client: PoolClient | null = null;
     let committed = false;
 
     try {
+        if (!mandaNasOdds || comparaComGravado) client = await pool.connect();
         let body = req.body;
         if (client) {
             await client.query("BEGIN");
@@ -920,6 +943,8 @@ router.patch("/:id/ignore", async (req: AccessRequest, res) => {
 // ============================================================
 router.patch("/:id/closing-odd", requireSubscription, async (req: AuthenticatedRequest, res) => {
     const raw = req.body?.closingOdd;
+    // null (ou vazio) é uma ordem para limpar; não vir no corpo não é ordem nenhuma.
+    const clearsAll = raw === null || raw === "";
     let closingOdd: number | null = null;
     if (raw !== undefined && raw !== null && raw !== "") {
         const n = Number(raw);
@@ -938,7 +963,7 @@ router.patch("/:id/closing-odd", requireSubscription, async (req: AuthenticatedR
     const rawLegs = req.body?.legs;
     // Por perna: a crua, e opcionalmente a justa (sem a margem da casa) com a
     // margem que a produziu. A justa nunca substitui a crua - andam a par.
-    const legs = new Map<number, number>();
+    const legs = new Map<number, number | null>();
     const legsNoVig = new Map<number, { odd: number; margin: number }>();
     if (rawLegs !== undefined && rawLegs !== null) {
         if (!Array.isArray(rawLegs)) {
@@ -952,7 +977,11 @@ router.patch("/:id/closing-odd", requireSubscription, async (req: AuthenticatedR
                 return;
             }
             const value = leg?.closingOdd;
-            if (value === undefined || value === null || value === "") continue;
+            if (value === undefined) continue;
+            if (value === null || value === "") {
+                legs.set(index, null);
+                continue;
+            }
             const n = Number(value);
             if (!Number.isFinite(n) || n <= 1) {
                 res.status(400).json({
@@ -973,6 +1002,11 @@ router.patch("/:id/closing-odd", requireSubscription, async (req: AuthenticatedR
         }
     }
 
+    if (raw === undefined && legs.size === 0) {
+        res.status(400).json({ error: "Falta a odd de fecho a gravar." });
+        return;
+    }
+
     // Metadata da captura (origem, quando, e quantos minutos antes do apito).
     // Vai fundida, nunca substituída: por baixo está o importKey de que a
     // deduplicação da extensão depende.
@@ -983,8 +1017,10 @@ router.patch("/:id/closing-odd", requireSubscription, async (req: AuthenticatedR
     if (typeof req.body?.capturedAt === "string") {
         capture.closingOddCapturedAt = req.body.capturedAt.slice(0, 40);
     }
-    if (Number.isFinite(Number(req.body?.leadMinutes))) {
-        capture.closingOddLeadMinutes = Math.round(Number(req.body.leadMinutes));
+    // Number(null) é 0: um "não sei" ficava gravado como "lida ao apito".
+    const lead = req.body?.leadMinutes;
+    if (lead !== null && lead !== "" && Number.isFinite(Number(lead))) {
+        capture.closingOddLeadMinutes = Math.round(Number(lead));
     }
 
     // Escrever pernas é ler-modificar-escrever, e vêm em paralelo: preencher
@@ -992,9 +1028,12 @@ router.patch("/:id/closing-odd", requireSubscription, async (req: AuthenticatedR
     // estar a escrever enquanto o utilizador escreve. Sem o bloqueio da linha,
     // cada pedido leria as seleções antes de os outros gravarem e o último a
     // escrever levava as outras pernas à frente - silenciosamente.
-    const client = legs.size > 0 ? await pool.connect() : null;
+    let client: PoolClient | null = null;
 
     try {
+        // Limpar também passa pelas pernas: a combinada volta a sair delas, e
+        // com as odds lá dentro a que se apagou reaparecia na gravação seguinte.
+        if (legs.size > 0 || clearsAll) client = await pool.connect();
         let selectionsJson: string | null = null;
         if (client) {
             await client.query("BEGIN");
@@ -1030,8 +1069,15 @@ router.patch("/:id/closing-odd", requireSubscription, async (req: AuthenticatedR
                 return;
             }
 
+            if (legs.size === 0) selections.forEach((_: any, index: number) => legs.set(index, null));
+
             for (const [index, value] of legs) {
                 if (!selections[index]) continue;
+                if (value === null) {
+                    selections[index] = { ...selections[index] };
+                    for (const key of CLOSING_ODD_LEG_KEYS) delete selections[index][key];
+                    continue;
+                }
                 const justa = legsNoVig.get(index);
                 selections[index] = {
                     ...selections[index],

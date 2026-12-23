@@ -43,6 +43,11 @@ function isValidEmail(email: string): boolean {
   return typeof email === "string" && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+/** O email como se guarda: sem espaços à volta e em minúsculas. */
+export function cleanEmail(raw: unknown): string {
+  return typeof raw === "string" ? raw.trim().toLowerCase() : "";
+}
+
 // 3-32 caracteres: letras, números, ponto, hífen e underscore.
 function isValidUsername(username: string): boolean {
   return typeof username === "string" && /^[A-Za-z0-9_.-]{3,32}$/.test(username);
@@ -83,7 +88,8 @@ export function signToken(user: { id: string; username: string }, client?: strin
 // ============================================================
 router.post("/register", async (req, res) => {
   try {
-    const { username, email, password } = req.body ?? {};
+    const { username, password } = req.body ?? {};
+    const email = cleanEmail(req.body?.email);
 
     if (!username || !email || !password) {
       res.status(400).json({ error: "username, email e password são obrigatórios." });
@@ -105,7 +111,7 @@ router.post("/register", async (req, res) => {
 
     // Verifica se já existe um utilizador com este username ou email
     const existing = await pool.query(
-      "SELECT id FROM users WHERE username = $1 OR email = $2",
+      "SELECT id FROM users WHERE username = $1 OR LOWER(email) = $2",
       [username, email]
     );
     if (existing.rows.length > 0) {
@@ -132,6 +138,12 @@ router.post("/register", async (req, res) => {
       user: { id: user.id, username: user.username, email: user.email },
     });
   } catch (error: any) {
+    // Dois registos iguais ao mesmo tempo: passam ambos na verificação de cima
+    // e é a base de dados que trava o segundo.
+    if (error?.code === "23505") {
+      res.status(409).json({ error: "Username ou email já estão em uso." });
+      return;
+    }
     console.error("Erro no registo:", error);
     res.status(500).json({ error: "Erro ao criar conta." });
   }
@@ -149,9 +161,15 @@ router.post("/login", async (req, res) => {
       return;
     }
 
+    // As contas antigas guardaram o email tal como foi escrito, por isso
+    // compara-se sem olhar a maiúsculas. Se houver duas que só diferem nisso,
+    // ganha a que está escrita exatamente como agora.
     const result = await pool.query(
-      "SELECT id, username, email, password_hash FROM users WHERE email = $1",
-      [email]
+      `SELECT id, username, email, password_hash FROM users
+        WHERE LOWER(email) = $1
+        ORDER BY (email = $2) DESC, created_at ASC
+        LIMIT 1`,
+      [cleanEmail(email), email.trim()]
     );
 
     // Mensagem genérica de propósito: não revelar se foi o email ou a

@@ -30,15 +30,15 @@
     "semantic_hash": ""
   },
   "db/schema.sql": {
-    "mtime": 1792839223.4073005,
-    "seen": 1797982791.4278843,
-    "ast_hash": "e675472150ffef3769fa8c13edab107f",
+    "mtime": 1797985976.1635022,
+    "seen": 1797986090.7185605,
+    "ast_hash": "73fa6caef7cd2fef6940d9c039579b1d",
     "semantic_hash": ""
   },
   "extension/manifest.json": {
-    "mtime": 1797984386.079931,
-    "seen": 1797984586.0776324,
-    "ast_hash": "ca5ef0ec3137a7b93f6f281ea3d07d8b",
+    "mtime": 1797985827.6632621,
+    "seen": 1797986090.718562,
+    "ast_hash": "93cc33ee63d16c8c85cb21aacb718571",
     "semantic_hash": ""
   },
   "extension/popup.js": {
@@ -48,9 +48,9 @@
     "semantic_hash": ""
   },
   "extension/src/background.js": {
-    "mtime": 1797984278.2894247,
-    "seen": 1797984586.0776362,
-    "ast_hash": "f332edcf7543dd97f4461ea686ab0c31",
+    "mtime": 1797985861.8024895,
+    "seen": 1797986090.7185645,
+    "ast_hash": "88cc0307cda16691657a4299b90159c8",
     "semantic_hash": ""
   },
   "extension/src/betano-history.js": {
@@ -132,15 +132,15 @@
     "semantic_hash": ""
   },
   "routes/authRoutes.ts": {
-    "mtime": 1792839223.4735448,
-    "seen": 1797982791.4279232,
-    "ast_hash": "6a9aba33135aadcdf833845b12d7dcb3",
+    "mtime": 1797985976.0493915,
+    "seen": 1797986090.7186124,
+    "ast_hash": "ee831dffd0cfae57c9243778e170db21",
     "semantic_hash": ""
   },
   "routes/betsRoutes.ts": {
-    "mtime": 1797983959.293486,
-    "seen": 1797984586.0776873,
-    "ast_hash": "3d162b08d69a7827bbb5f838c3fcac63",
+    "mtime": 1797985976.0777943,
+    "seen": 1797986090.7186153,
+    "ast_hash": "dd537e91428cdd55d1657c45309aefce",
     "semantic_hash": ""
   },
   "scripts/zip-extension.mjs": {
@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "server.ts": {
-    "mtime": 1797983959.2984834,
-    "seen": 1797984586.0777066,
-    "ast_hash": "daed56006344b6719ea937f74dab54da",
+    "mtime": 1797985784.3973548,
+    "seen": 1797986090.7186348,
+    "ast_hash": "7ad886b6e941d046aa980fdb1ab13078",
     "semantic_hash": ""
   },
   "src/App.tsx": {
@@ -204,9 +204,9 @@
     "semantic_hash": ""
   },
   "src/hooks/useBetclicExtension.ts": {
-    "mtime": 1792839223.5184507,
-    "seen": 1797982791.4279733,
-    "ast_hash": "74864ceb9c3847ca07a09b3bdeac61f8",
+    "mtime": 1797985827.6632621,
+    "seen": 1797986090.7186797,
+    "ast_hash": "1bbefaa7644e651669a9a60410561b5d",
     "semantic_hash": ""
   },
   "src/hooks/useBets.ts": {
@@ -456,9 +456,9 @@
     "semantic_hash": ""
   },
   "extension/src/bettrackr-identity.js": {
-    "mtime": 1792839223.417273,
-    "seen": 1797982791.4278924,
-    "ast_hash": "b29d0adf8a9d569c7b5ce6a39a56232b",
+    "mtime": 1797985827.661325,
+    "seen": 1797986090.71857,
+    "ast_hash": "e9113bdb4e9f5484ee9d88a068882314",
     "semantic_hash": ""
   },
   "extension/src/mapper-solverde.js": {
@@ -492,9 +492,9 @@
     "semantic_hash": ""
   },
   "routes/socialRoutes.ts": {
-    "mtime": 1797983959.2944837,
-    "seen": 1797984586.0776963,
-    "ast_hash": "956d5274b4736ab589c405b1cbdc725a",
+    "mtime": 1797985976.1358855,
+    "seen": 1797986090.7186246,
+    "ast_hash": "e73a46c51bbda70b8b1db04fa43f3c58",
     "semantic_hash": ""
   },
   "scripts/bundle-app.mjs": {
@@ -1068,9 +1068,9 @@
     "semantic_hash": ""
   },
   "src/mobile/screens/MobileDashboard.tsx": {
-    "mtime": 1797984244.1385996,
-    "seen": 1797984586.0778325,
-    "ast_hash": "1870c4b69d5bee4b4bcc30827b312e64",
+    "mtime": 1797986065.0293705,
+    "seen": 1797986090.7187595,
+    "ast_hash": "54cd80d0449fbf5b074c32f5718b851b",
     "semantic_hash": ""
   },
   "src/mobile/screens/MobileImport.tsx": {
@@ -1530,9 +1530,9 @@
     "semantic_hash": ""
   },
   "agent/clv-agent.ts": {
-    "mtime": 1797980631.20757,
-    "seen": 1797982791.4276202,
-    "ast_hash": "14bcf45906008aecb3ec520c2672a288",
+    "mtime": 1797985827.6652615,
+    "seen": 1797986090.7184644,
+    "ast_hash": "af91bd0a81cc1dafde1e2f4a3626b49d",
     "semantic_hash": ""
   },
   "lib/clvCapture.ts": {
@@ -1644,9 +1644,9 @@
     "semantic_hash": ""
   },
   "test/extension/bettrackr-identity.test.js": {
-    "mtime": 1792839223.5877216,
-    "seen": 1797982791.42806,
-    "ast_hash": "3cf5574ccb759f825e5550d85fe5718a",
+    "mtime": 1797985934.6822042,
+    "seen": 1797986090.7188106,
+    "ast_hash": "f0520b839e99b2fa2c717058d5583b20",
     "semantic_hash": ""
   },
   "test/extension/closing-odds.test.js": {
@@ -1752,15 +1752,15 @@
     "semantic_hash": ""
   },
   "bot/src/bettrackr.ts": {
-    "mtime": 1792839223.3751013,
-    "seen": 1797982791.427646,
-    "ast_hash": "d94f1f51839ac83e6a4181d3c2efa953",
+    "mtime": 1797985827.664263,
+    "seen": 1797986090.7184894,
+    "ast_hash": "d78835ebb6d33069ac5febe376a49077",
     "semantic_hash": ""
   },
   "bot/src/index.ts": {
-    "mtime": 1797980631.2100756,
-    "seen": 1797982791.4276497,
-    "ast_hash": "caad2a8b6d1722497749db6afaaac870",
+    "mtime": 1797985827.6652615,
+    "seen": 1797986090.7184927,
+    "ast_hash": "cf6868db003395e68bb3085875dca47f",
     "semantic_hash": ""
   },
   "bot/src/jwt.ts": {
@@ -1836,21 +1836,21 @@
     "semantic_hash": ""
   },
   "routes/botRoutes.ts": {
-    "mtime": 1792839223.480972,
-    "seen": 1797982791.4279273,
-    "ast_hash": "90d4e202a22203bca8c0eca8d967ea0a",
+    "mtime": 1797985976.1073353,
+    "seen": 1797986090.7186177,
+    "ast_hash": "a726866c9d80851ffd16285502071da8",
     "semantic_hash": ""
   },
   "src/components/BotPanel.tsx": {
-    "mtime": 1792839223.4988012,
-    "seen": 1797982791.427951,
-    "ast_hash": "8df086319c974aa971d563b014f191f1",
+    "mtime": 1797985784.401883,
+    "seen": 1797986090.7186491,
+    "ast_hash": "d705cebb6792e54c7035d188c0e94a18",
     "semantic_hash": ""
   },
   "src/lib/botApi.ts": {
-    "mtime": 1792839223.5405946,
-    "seen": 1797982791.4279988,
-    "ast_hash": "f7e8653d907451e654551c867ffd8093",
+    "mtime": 1797985784.4008822,
+    "seen": 1797986090.7187166,
+    "ast_hash": "1bc91e2a9c6ed02deaca22a7e5800f77",
     "semantic_hash": ""
   },
   "src/mobile/screens/MobileBot.tsx": {
@@ -1866,9 +1866,9 @@
     "semantic_hash": ""
   },
   "bot/README.md": {
-    "mtime": 1797980631.208571,
-    "seen": 1797982791.428087,
-    "ast_hash": "bad555efd4412e877930c88fe6c8054d",
+    "mtime": 1797985633.1490803,
+    "seen": 1797986090.718849,
+    "ast_hash": "c58a63e8cbb48ae0d1ab7be099ea91f7",
     "semantic_hash": ""
   },
   "bot/src/enrol.ts": {
@@ -1896,9 +1896,9 @@
     "semantic_hash": ""
   },
   "bot/test/multi-account.test.ts": {
-    "mtime": 1792839223.3822682,
-    "seen": 1797982791.427665,
-    "ast_hash": "35675744ea7aada35c175604391bce6e",
+    "mtime": 1797985934.6822042,
+    "seen": 1797986090.7185075,
+    "ast_hash": "c513a45ddb3eae9fb051cc6efc162cf2",
     "semantic_hash": ""
   },
   "db/migrations/024_bot_context_tokens_por_conta.sql": {
@@ -2130,9 +2130,9 @@
     "semantic_hash": ""
   },
   "test/server/put-separador-antigo.test.ts": {
-    "mtime": 1797982753.3714087,
-    "seen": 1797982791.4280772,
-    "ast_hash": "3e205c68ac94cfc9cccfc8fc0f363a62",
+    "mtime": 1797985934.6812046,
+    "seen": 1797986090.718833,
+    "ast_hash": "124d31dcd8d0ae45080129547de2769e",
     "semantic_hash": ""
   },
   "test/server/trocar-apostas.test.ts": {
@@ -2175,6 +2175,36 @@
     "mtime": 1797984338.3163805,
     "seen": 1797984586.0779083,
     "ast_hash": "9521ecb31e4c9878f2d4ad90f995a905",
+    "semantic_hash": ""
+  },
+  "bot/termux/instalar-bot.sh": {
+    "mtime": 1797985633.1500797,
+    "seen": 1797986090.7185037,
+    "ast_hash": "653ba043ac1a875b59f224fb83b08d88",
+    "semantic_hash": ""
+  },
+  "src/lib/monthlyProfit.ts": {
+    "mtime": 1797985861.6794424,
+    "seen": 1797986090.718732,
+    "ast_hash": "87ecc33ef7255cbee0b51eaa882fc81a",
+    "semantic_hash": ""
+  },
+  "test/app/monthly-profit.test.ts": {
+    "mtime": 1797985934.6145296,
+    "seen": 1797986090.7188003,
+    "ast_hash": "af1355fe9a7ec98cb7d5b845cbb2a84e",
+    "semantic_hash": ""
+  },
+  "test/server/rotas-menores.test.ts": {
+    "mtime": 1797985947.4976072,
+    "seen": 1797986090.718834,
+    "ast_hash": "3d4bc40f4d277b77485449bce658fea8",
+    "semantic_hash": ""
+  },
+  "test/server/schema-completo.test.ts": {
+    "mtime": 1797985934.5849724,
+    "seen": 1797986090.718835,
+    "ast_hash": "f0cbcdca38627912beb974e6a27f7b0e",
     "semantic_hash": ""
   }
 }

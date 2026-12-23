@@ -8,7 +8,7 @@ import { mapBetanoBets, betanoHistoryStart, betanoRef } from "./mapper-betano.js
 import { fetchBetanoHistory } from "./betano-history.js";
 import { mapSolverdeBets, solverdeRef } from "./mapper-solverde.js";
 import { fetchSolverdeHistory } from "./solverde-history.js";
-import { runAfterBettrackrVerification } from "./bettrackr-identity.js";
+import { runAfterBettrackrVerification, sessionFromLogin } from "./bettrackr-identity.js";
 import {
   SNAPSHOT_LEAD_MINUTES,
   acceptSnapshot,
@@ -141,11 +141,16 @@ async function storeBettrackrSession(session) {
     return null;
   }
   const token = await exchangeForExtensionToken(session.baseUrl, session.token);
+  const { bettrackrUserId: previous } = await chrome.storage.local.get(["bettrackrUserId"]);
   await chrome.storage.local.set({
     bettrackrToken: token,
     bettrackrBase: session.baseUrl,
     bettrackrUserId: session.expectedUserId || null,
   });
+  // Outra pessoa entrou na app: o nome no popup e as contas escolhidas eram da anterior.
+  if (previous && previous !== session.expectedUserId) {
+    await chrome.storage.local.remove(["bettrackrUser", "importAccountChoices"]);
+  }
   return token;
 }
 
@@ -1313,11 +1318,10 @@ async function bettrackrLogin(email, password, base) {
   if (!res.ok || !data.token) {
     throw new Error(data.error || "Não foi possível iniciar sessão no BetTrackr.");
   }
-  await chrome.storage.local.set({
-    bettrackrToken: data.token,
-    bettrackrBase: origin,
-    bettrackrUser: data.user && data.user.username ? String(data.user.username) : null,
-  });
+  const { bettrackrUserId } = await chrome.storage.local.get(["bettrackrUserId"]);
+  const session = sessionFromLogin(data, origin, bettrackrUserId);
+  await chrome.storage.local.set(session.set);
+  if (session.remove.length) await chrome.storage.local.remove(session.remove);
   return { ok: true, user: data.user || null };
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   runAfterBettrackrVerification,
+  sessionFromLogin,
   verifyBettrackrIdentity,
 } from "../../extension/src/bettrackr-identity.js";
 
@@ -11,6 +12,25 @@ function response(status, body) {
     json: async () => body,
   };
 }
+
+describe("sessionFromLogin", () => {
+  const login = (id) => ({ token: "t", user: { id, username: "rui" } });
+
+  test("entrar com outra conta troca o utilizador guardado e esquece as contas dele", () => {
+    const { set, remove } = sessionFromLogin(login("user-new"), "https://bettrackr.dev", "user-old");
+    expect(set).toEqual({
+      bettrackrToken: "t",
+      bettrackrBase: "https://bettrackr.dev",
+      bettrackrUser: "rui",
+      bettrackrUserId: "user-new",
+    });
+    expect(remove).toEqual(["importAccountChoices"]);
+  });
+
+  test("a mesma pessoa a voltar a entrar mantém as contas escolhidas", () => {
+    expect(sessionFromLogin(login("user-1"), "x", "user-1").remove).toEqual([]);
+  });
+});
 
 describe("BetTrackr import identity verification", () => {
   test("accepts a token whose API user matches the website user", async () => {
