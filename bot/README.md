@@ -196,6 +196,25 @@ E a entrada no `crontab -e` (Termux):
 */30 * * * * ~/bettrackr/bot/run.sh
 ```
 
+#### Telemóvel novo: `termux/instalar-bot.sh`
+
+Faz o que está acima de uma vez. No PC, `npm run build:bot`. Depois põe nas
+Transferências do telemóvel o `dist/bot.mjs`, os três scripts de
+[termux/](termux/) e um `token.txt` só com o token do BetTrackr da conta
+(na consola do bettrackr.dev, com sessão iniciada:
+`copy((await (await fetch('/api/bot/token')).json()).token)`). No Termux,
+com `termux-setup-storage` feito uma vez:
+
+```bash
+bash ~/storage/downloads/instalar-bot.sh
+```
+
+Instala o Node e o cronie e põe tudo em `~/bettrackr/bot`. Cria o `bot.env` com
+uma passphrase nova e apaga o `token.txt`. Depois entrega ao `religar-bot.sh`,
+que liga o cron e faz a primeira passagem. Nessa passagem o bot cria uma passkey
+por conta com o token que o painel /bot tiver: o de uma ativação, ou o que outro
+bot lá deixou há menos de ~2h.
+
 #### Quando o bot deixa de importar: `termux/religar-bot.sh`
 
 Copia [termux/religar-bot.sh](termux/religar-bot.sh) para o telemovel e corre-o no
